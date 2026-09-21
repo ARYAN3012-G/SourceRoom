@@ -1,0 +1,33 @@
+# =============================================================================
+# Multi-PDF RAG Chat — Dependencies
+# =============================================================================
+# Install with: pip install -r requirements.txt
+# =============================================================================
+
+# Web UI
+streamlit>=1.35.0
+
+# RAG Orchestration
+langchain>=0.3.0
+langchain-core>=0.3.0
+langchain-community>=0.3.0
+langchain-text-splitters>=0.3.0
+
+# LLM — Google Gemini
+langchain-google-genai>=2.0.0
+
+# Local Embeddings (FREE, no API quota used)
+langchain-huggingface>=0.1.0
+sentence-transformers>=3.0.0
+
+# Vector Store
+faiss-cpu>=1.8.0
+
+# PDF Text Extraction
+PyMuPDF>=1.24.0
+
+# Environment Variable Management
+python-dotenv>=1.0.0
+
+# Testing
+pytest>=8.0.0
