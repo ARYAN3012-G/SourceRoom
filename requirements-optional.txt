@@ -1,0 +1,4 @@
+# Only needed for server-side speech transcription. Browser voice needs no package.
+faster-whisper>=1.1,<2
+# Only needed for optional Research-mode repository docs search over MCP (MCP_ENABLED=true).
+mcp==1.30.0

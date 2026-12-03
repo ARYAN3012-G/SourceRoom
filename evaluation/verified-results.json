@@ -1,0 +1,168 @@
+{
+  "embedding_model": "intfloat/multilingual-e5-small",
+  "reranker": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "questions": 10,
+  "mean_recall_at_3": 1.0,
+  "mean_mrr": 1.0,
+  "mean_ndcg_at_3": 1.0,
+  "median_retrieval_ms": 113.58000000000001,
+  "p95_retrieval_ms": 168.15,
+  "reranker_warmup_ms": 5957,
+  "note": "Small smoke benchmark, not a production quality claim. Model warmup excluded from retrieval timings.",
+  "results": [
+    {
+      "question": "How many spectral bands does Sentinel-2 have?",
+      "language": "en",
+      "recall_at_3": 1.0,
+      "mrr": 1.0,
+      "ndcg_at_3": 1.0,
+      "retrieval_ms": 168.15,
+      "retrieved": [
+        "satellite.txt",
+        "solar.txt",
+        "water.txt"
+      ]
+    },
+    {
+      "question": "Sentinel-2 कितने दिनों में वापस आता है?",
+      "language": "hi-en",
+      "recall_at_3": 1.0,
+      "mrr": 1.0,
+      "ndcg_at_3": 1.0,
+      "retrieval_ms": 101.94,
+      "retrieved": [
+        "satellite.txt",
+        "water.txt",
+        "rail.txt"
+      ]
+    },
+    {
+      "question": "What is India's capital?",
+      "language": "en-to-hi",
+      "recall_at_3": 1.0,
+      "mrr": 1.0,
+      "ndcg_at_3": 1.0,
+      "retrieval_ms": 101.61,
+      "retrieved": [
+        "delhi.txt",
+        "tokyo.txt",
+        "rail.txt"
+      ]
+    },
+    {
+      "question": "भारत की मुद्रा क्या है?",
+      "language": "hi",
+      "recall_at_3": 1.0,
+      "mrr": 1.0,
+      "ndcg_at_3": 1.0,
+      "retrieval_ms": 107.46,
+      "retrieved": [
+        "delhi.txt",
+        "tokyo.txt",
+        "water.txt"
+      ]
+    },
+    {
+      "question": "How can solar energy be used at night?",
+      "language": "en-to-es",
+      "recall_at_3": 1.0,
+      "mrr": 1.0,
+      "ndcg_at_3": 1.0,
+      "retrieval_ms": 114.15,
+      "retrieved": [
+        "solar.txt",
+        "water.txt",
+        "satellite.txt"
+      ]
+    },
+    {
+      "question": "¿En qué convierten los paneles la luz solar?",
+      "language": "es",
+      "recall_at_3": 1.0,
+      "mrr": 1.0,
+      "ndcg_at_3": 1.0,
+      "retrieval_ms": 122.04,
+      "retrieved": [
+        "solar.txt",
+        "plants.txt",
+        "satellite.txt"
+      ]
+    },
+    {
+      "question": "What currency does Japan use?",
+      "language": "en-to-ja",
+      "recall_at_3": 1.0,
+      "mrr": 1.0,
+      "ndcg_at_3": 1.0,
+      "retrieval_ms": 107.55,
+      "retrieved": [
+        "tokyo.txt",
+        "delhi.txt",
+        "water.txt"
+      ]
+    },
+    {
+      "question": "日本の首都はどこですか？",
+      "language": "ja",
+      "recall_at_3": 1.0,
+      "mrr": 1.0,
+      "ndcg_at_3": 1.0,
+      "retrieval_ms": 113.01,
+      "retrieved": [
+        "tokyo.txt",
+        "delhi.txt",
+        "rail.txt"
+      ]
+    },
+    {
+      "question": "À quelle température l'eau gèle-t-elle ?",
+      "language": "fr-to-en",
+      "recall_at_3": 1.0,
+      "mrr": 1.0,
+      "ndcg_at_3": 1.0,
+      "retrieval_ms": 124.07,
+      "retrieved": [
+        "water.txt",
+        "ocean.txt",
+        "solar.txt"
+      ]
+    },
+    {
+      "question": "What time does the train arrive in Hilltown?",
+      "language": "en",
+      "recall_at_3": 1.0,
+      "mrr": 1.0,
+      "ndcg_at_3": 1.0,
+      "retrieval_ms": 118.76,
+      "retrieved": [
+        "rail.txt",
+        "solar.txt",
+        "water.txt"
+      ]
+    }
+  ],
+  "verification": {
+    "date": "2026-12-02",
+    "unit_api_tests": 24,
+    "public_smoke": "passed",
+    "public_first_token_ms": 945,
+    "public_retrieval_ms": 43,
+    "public_generator": "gemini-3.5-flash-lite",
+    "public_retrieval_device": "RTX 4070 Laptop GPU",
+    "benchmark_device": "CPU",
+    "extended_smoke": [
+      "public webpage extraction",
+      "image description",
+      "Hindi reply",
+      "research planner",
+      "cross-source citations"
+    ],
+    "limitations": [
+      "10-question smoke dataset only",
+      "browser visual QA unavailable in this session",
+      "microphone and speech playback not device-tested",
+      "Docker image not built because Docker daemon was stopped",
+      "optional faster-whisper and local Ollama not provisioned"
+    ]
+  }
+}

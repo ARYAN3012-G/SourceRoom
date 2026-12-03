@@ -1,0 +1,24 @@
+{
+  "documents": {
+    "satellite.txt": "Sentinel-2 provides imagery at 10, 20 and 60 metre spatial resolution across 13 spectral bands. The two-satellite constellation has a five-day revisit period at the equator.",
+    "water.txt": "Water freezes at zero degrees Celsius at standard atmospheric pressure. Its chemical formula is H2O.",
+    "delhi.txt": "भारत की राजधानी नई दिल्ली है। भारत की मुद्रा भारतीय रुपया है।",
+    "solar.txt": "Los paneles solares convierten la luz del sol en electricidad. Las baterías permiten almacenar energía para usarla durante la noche.",
+    "tokyo.txt": "日本の首都は東京です。日本の通貨は円です。",
+    "ocean.txt": "The Pacific Ocean is the largest ocean on Earth. Ocean tides are influenced by the Moon's gravity.",
+    "plants.txt": "Plants use photosynthesis to convert light energy into chemical energy. Chlorophyll absorbs light for photosynthesis.",
+    "rail.txt": "The fictional North Line train leaves Brookfield at 09:15 and arrives in Hilltown at 10:40. Its ticket costs 18 credits."
+  },
+  "questions": [
+    {"question":"How many spectral bands does Sentinel-2 have?","language":"en","sources":["satellite.txt"],"answer":"13"},
+    {"question":"Sentinel-2 कितने दिनों में वापस आता है?","language":"hi-en","sources":["satellite.txt"],"answer":"Five days at the equator."},
+    {"question":"What is India's capital?","language":"en-to-hi","sources":["delhi.txt"],"answer":"New Delhi."},
+    {"question":"भारत की मुद्रा क्या है?","language":"hi","sources":["delhi.txt"],"answer":"भारतीय रुपया"},
+    {"question":"How can solar energy be used at night?","language":"en-to-es","sources":["solar.txt"],"answer":"Store it in batteries."},
+    {"question":"¿En qué convierten los paneles la luz solar?","language":"es","sources":["solar.txt"],"answer":"Electricidad."},
+    {"question":"What currency does Japan use?","language":"en-to-ja","sources":["tokyo.txt"],"answer":"Yen."},
+    {"question":"日本の首都はどこですか？","language":"ja","sources":["tokyo.txt"],"answer":"東京"},
+    {"question":"À quelle température l'eau gèle-t-elle ?","language":"fr-to-en","sources":["water.txt"],"answer":"Zero degrees Celsius at standard atmospheric pressure."},
+    {"question":"What time does the train arrive in Hilltown?","language":"en","sources":["rail.txt"],"answer":"10:40."}
+  ]
+}

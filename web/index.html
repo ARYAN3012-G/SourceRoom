@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101012"><meta name="description" content="A place to think, create, and explore your sources. Multilingual AI conversations with memory.">
+<title>SourceRoom &middot; A little more clarity</title>
+<link rel="stylesheet" href="/static/style.css?v=2"><script defer src="/static/app.js?v=2"></script>
+</head>
+<body>
+<aside class="sidebar" id="sidebar">
+  <a class="brand" href="/" aria-label="SourceRoom home"><span class="brand-icon">S</span>SourceRoom<span class="beta">BETA</span></a>
+  <button id="new-chat" class="new-chat"><span>+</span> New chat <kbd>&#8629;</kbd></button>
+  <label class="chat-search"><span>&#8981;</span><input id="chat-search" placeholder="Search your chats" aria-label="Search your chats"></label>
+  <div class="workspace-label">YOUR CHATS</div>
+  <nav id="chat-list" class="chat-list" aria-label="Saved conversations"></nav>
+  <div class="sidebar-footer"><span class="avatar">Y</span><div><strong>Your workspace</strong><p>Chats saved in this browser session</p></div></div>
+  <p class="retention">History is retained for 7 days.</p>
+</aside>
+<div id="sidebar-backdrop" class="backdrop" hidden></div>
+<main>
+  <header class="topbar"><div class="top-left"><button id="menu-toggle" class="icon-button" aria-label="Toggle chat sidebar" aria-expanded="false">&#9776;</button><span id="chat-title">New chat</span></div><div class="top-actions"><span id="connection">Connecting...</span><button id="export" class="quiet">Export</button><button id="clear" class="quiet">Clear chat</button><button id="sources-toggle" class="sources-toggle" aria-expanded="false" aria-controls="source-panel">&#9639; <span>Sources</span> <span id="source-total">0</span></button></div></header>
+  <div id="notice" role="status" class="notice" hidden></div>
+  <section class="conversation" id="conversation" aria-label="Conversation">
+    <div id="welcome" class="welcome"><div class="welcome-emblem">&#10035;</div><div class="eyebrow">A LITTLE MORE CLARITY</div><h1>Where should we begin?</h1><p>A question, a fresh idea, or a whole stack of documents.<br>Make room for your next thought.</p><div class="suggestions"><button data-prompt="Help me brainstorm ideas for a new project."><span>&#10023;</span> Brainstorm an idea</button><button data-prompt="Explain a complex topic to me in simple terms."><span>&#9678;</span> Learn something new</button><button data-prompt="Help me improve a piece of writing."><span>&#9998;</span> Write something better</button><button id="document-suggestion" data-prompt="Summarize the key findings in my sources."><span>&#9639;</span> Explore my sources</button></div></div>
+    <div id="messages" aria-live="polite" aria-relevant="additions"></div>
+  </section>
+  <section class="composer-area">
+    <form id="chat-form" class="composer"><textarea id="question" rows="2" maxlength="4000" placeholder="Message SourceRoom..." aria-label="Your message" required></textarea><div class="composer-bottom"><div class="composer-tools"><button id="attach" type="button" class="icon-button" aria-label="Add sources">+</button><label class="mode-label"><select id="mode" aria-label="Chat mode"><option value="chat">Chat</option><option value="fast">Documents</option><option value="research">Research</option></select></label><button type="button" id="mic" class="quiet" title="Browser voice dictation">&#9673; Dictate</button></div><button id="send" type="submit" aria-label="Send message">Send</button></div></form>
+    <div class="under-composer"><span id="mode-hint">Just ask. No documents needed.</span><details class="preferences"><summary>Preferences</summary><div class="preference-popover"><label>Reply language <input id="language" list="languages" placeholder="Auto"></label><label class="check"><input type="checkbox" id="rerank" checked> Rerank document results</label><label>Voice language <input id="voice-language" value="en-US" aria-label="Speech language code"></label><label class="audio-upload" for="audio">Upload audio</label><input id="audio" class="sr-only" type="file" accept="audio/*"></div></details></div>
+    <datalist id="languages"><option value="English"><option value="Hindi"><option value="Spanish"><option value="French"><option value="Arabic"><option value="Chinese"><option value="Japanese"><option value="German"><option value="Portuguese"><option value="Tamil"><option value="Telugu"><option value="Bengali"><option value="Hinglish"></datalist>
+    <p class="composer-note">SourceRoom can make mistakes. Check important information.</p>
+  </section>
+</main>
+<div id="source-backdrop" class="backdrop" hidden></div>
+<aside id="source-panel" class="source-panel" aria-label="Workspace sources" hidden>
+  <div class="panel-heading"><div><div class="eyebrow">YOUR KNOWLEDGE, CONNECTED</div><h2>Sources</h2></div><button id="sources-close" class="icon-button" aria-label="Close sources">&times;</button></div>
+  <p class="panel-description">Add context when you need it. Sources are shared across your chats; select which ones to use.</p>
+  <label class="dropzone" id="dropzone" for="files"><span class="upload-symbol">+</span><strong>Add documents or images</strong><span>PDF, TXT, MD, PNG, JPG, WebP &middot; 10 MB each</span></label><input id="files" type="file" multiple accept=".pdf,.txt,.md,.png,.jpg,.jpeg,.webp" class="sr-only">
+  <label class="check"><input type="checkbox" id="visual"> Analyze scanned pages &amp; PDF images</label><p class="tiny">Uses AI requests. Up to 8 visual pages per PDF.</p>
+  <form id="url-form" class="url-form"><label for="url">Or add a webpage</label><div class="input-row"><input type="url" id="url" placeholder="https://example.com/article" required><button type="submit" aria-label="Add website">+</button></div></form>
+  <div class="source-heading"><span>WORKSPACE SOURCES</span><span id="source-count">0 / 12</span></div><p class="tiny">Check sources to narrow document searches. None checked means all.</p><div id="sources" class="source-list"></div>
+</aside>
+<dialog id="rename-dialog"><form id="rename-form"><h2>Rename chat</h2><label for="rename-title">Chat name</label><input id="rename-title" maxlength="100" required><div class="dialog-actions"><button type="button" id="rename-cancel" class="quiet">Cancel</button><button type="submit">Save</button></div></form></dialog>
+</body></html>

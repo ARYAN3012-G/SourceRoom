@@ -1,191 +1,212 @@
-# 📚 Multi-PDF RAG Chat
+# SourceRoom — Multilingual RAG Workspace
 
-A **Retrieval-Augmented Generation (RAG)** chatbot packed into a **single Jupyter notebook**. Upload PDFs and TXT files, ask questions, get grounded answers with **live streaming** and source citations — no hallucination.
+Chat normally without uploading anything, or switch to Documents and Research for grounded answers from PDFs, text, websites and images. The black gradient interface includes separate saved conversations, new-chat, rename, search, delete and resume controls. This replaces the generated Streamlit app with a maintainable FastAPI application. The notebook now launches this same implementation.
 
----
+## Run locally on Windows
 
-## ✨ Features
+Python 3.10+ is required. From the project directory:
 
-- **Single notebook** — entire pipeline in one file, run top-to-bottom
-- **Multi-document upload** — query across multiple PDFs and TXT files at once
-- **Live streaming** — answers stream token-by-token as Gemini generates them
-- **Source citations** — every answer cites the exact document and page
-- **Conversational memory** — follow-up questions resolved using chat history
-- **Free embeddings** — local HuggingFace `all-MiniLM-L6-v2`, zero API quota
-- **Configurable** — chunk size, overlap, top-k adjustable from the sidebar
-
----
-
-## 🏗️ RAG Pipeline
-
-```mermaid
-flowchart TD
-    A[Upload PDFs / TXT] --> B[PyMuPDF + Text Reader]
-    B --> C[Per-page Documents + Metadata]
-    C --> D[RecursiveCharacterTextSplitter\nchunk=800 overlap=150]
-    D --> E[HuggingFace Embeddings\nall-MiniLM-L6-v2  — local, free]
-    E --> F[FAISS Vector Index]
-
-    G[User Question] --> H{Chat History?}
-    H -->|Yes| I[Contextualize Query\nresolve pronouns via Gemini]
-    H -->|No| J[Use as-is]
-    I & J --> K[Embed Query]
-    K --> L[FAISS Top-K Search]
-    F -.-> L
-    L --> M[Build RAG Prompt\nContext + History + Question]
-    M --> N[Gemini — streaming]
-    N --> O[Streamed Answer + Citations]
-    O --> P[Streamlit Chat UI]
+```powershell
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env  # only if you do not already have .env
+.venv\Scripts\python.exe -m uvicorn src.main:app --host 127.0.0.1 --port 8000 --workers 1 --no-proxy-headers
 ```
 
----
+Open http://127.0.0.1:8000. Set `GEMINI_API_KEY` in `.env` for hosted generation and image analysis. Existing `.env` values are preserved, including `GEMINI_MODEL`; update the model if your API reports it unavailable. Do not commit or paste your key into the browser.
 
-## 🛠️ Tech Stack
+Local generation is also implemented: run an Ollama model with image support, set `LLM_PROVIDER=ollama`, `OLLAMA_URL=http://127.0.0.1:11434`, and `OLLAMA_MODEL` to the installed model. Its runtime/model download is separate and has not been provisioned automatically. Local inference speed depends on model size, context and quantization.
 
-| Component | Technology |
-|-----------|-----------|
-| Notebook / UI | Jupyter + Streamlit |
-| LLM | Google Gemini (`gemini-2.0-flash`) |
-| Embeddings | HuggingFace `all-MiniLM-L6-v2` (local) |
-| Vector Store | FAISS |
-| PDF Parsing | PyMuPDF (`fitz`) |
-| Text Splitting | LangChain `RecursiveCharacterTextSplitter` |
-| RAG Orchestration | LangChain |
-| Config | `python-dotenv` |
+For your RTX 4070 Laptop GPU (8 GB VRAM / 16 GB system RAM), install a CUDA-enabled PyTorch build appropriate for the driver. The existing environment has CUDA available. Set `MODEL_DEVICE=cuda` for embeddings and reranking. Leave CPU mode for hosts without a GPU. Avoid loading a large local generator alongside every optional model at once.
 
----
-
-## 📁 Project Structure
-
-```
-multi-pdf-rag-chat/
-├── multi_pdf_rag_chat.ipynb   ← entire project (run this)
-├── .env                        ← your API keys (never committed)
-├── .env.example                ← template with placeholder values
-├── .gitignore
-├── README.md
-└── data/
-    └── faiss_index/            ← FAISS index saved here at runtime
+```powershell
+$env:MODEL_DEVICE = 'cuda'
+.venv\Scripts\python.exe -m scripts.warmup
 ```
 
----
+The first run downloads the multilingual embedding and reranking models. Subsequent runs reuse Hugging Face's local cache. Warmup in a separate process downloads the models but the app still loads them into its own memory on first use; set `WARM_MODELS=true` to warm the server during startup.
 
-## 🚀 Quick Start
+## Public demo from your laptop (no rented server)
 
-### 1. Clone
+Cloudflare Quick Tunnels provide a temporary HTTPS address without a domain/account. Install the official Windows binary into `.tools/cloudflared.exe`:
+
+```powershell
+New-Item -ItemType Directory -Force .tools
+Invoke-WebRequest https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe -OutFile .tools/cloudflared.exe
+powershell -ExecutionPolicy Bypass -File .\demo.ps1
+```
+
+Stop any earlier server using port 8000 first. The launcher uses GPU retrieval, Gemini 3.5 Flash-Lite, warmed models, secure cookies, one server worker and a loopback-only origin. This model override is only for the demo process; your existing .env is not changed. Keep the terminal and laptop running. Share the printed HTTPS link; Ctrl+C stops the demo. The hostname changes when the tunnel restarts. Quick Tunnels have no uptime guarantee and do not support SSE; this app uses fetch-based NDJSON streaming instead. Verify streaming through the actual tunnel before expecting a latency guarantee. [Cloudflare documentation](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+
+No paid service is enabled by this project. Hosted Gemini availability depends on your account's quota and billing configuration; use a key/project without paid billing for a strict zero-spend demo. A persistent daily server request ceiling defaults to 200 model calls. Public visitors can exhaust that quota. This is a bounded demo, not a production availability or abuse-prevention guarantee.
+
+## Conversation modes
+
+- **Chat** is the default: general conversation, writing, coding, and questions without uploaded sources.
+- **Documents** retrieves only from your workspace sources and provides citations.
+- **Research** plans a bounded multi-query search over those sources and, when an administrator enables it, also searches one documentation repository over MCP (see below).
+
+Each conversation has isolated message history, an automatic title and saved response settings. Use New chat or reopen a chat from the sidebar. Existing single-chat history migrates to "Previous conversation". Sources are shared within your browser workspace; selected sources are remembered with each successful chat response. Renaming, searching, deleting, clearing, and exporting chats are supported. History still follows the seven-day anonymous-session retention; it is not an account-based, cross-device service. A new temporary tunnel hostname has a different browser cookie scope, so previous-domain sessions do not automatically transfer.
+
+## Optional: repository documentation search in Research mode (MCP)
+
+Research mode can also search one documentation repository through the [Model Context Protocol](https://modelcontextprotocol.io). It is **disabled by default**. Chat and Documents modes never contact the MCP server.
+
+**Role.** SourceRoom is an MCP **client**. The backend connects outbound over Streamable HTTP, using the official `mcp` Python SDK, to one server that the administrator configures in `.env`. SourceRoom does not expose an MCP server of its own. Visitors cannot supply server URLs, tool names, commands or credentials. The model influences only the free-text search query. Local (stdio) servers are not supported, so no command is ever launched.
+
+**Default target.** [GitMCP](https://gitmcp.io) for this repository. It is free, needs no account or key, and works only with public GitHub repositories.
+
+### Setup
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements-optional.txt   # installs mcp==1.30.0
+```
+
+Add the following to `.env`. `.env.example` has the same settings with comments.
+
+```ini
+MCP_ENABLED=true
+MCP_SERVER_URL=https://gitmcp.io/ARYAN3012-G/multi-pdf-rag-chat
+MCP_SEARCH_TOOL=search_multi_pdf_rag_docs
+MCP_FETCH_TOOL=fetch_multi_pdf_rag_docs
+MCP_DISPLAY_NAME=SourceRoom repository
+```
+
+Restart the server, then verify against the real server. The check makes no Gemini calls and uses no AI quota:
+
+```powershell
+.venv\Scripts\python.exe -m scripts.mcp_live_check --latency
+```
+
+The check prints the tools the server advertises and whether each is allowed or blocked. It then runs sample searches and measures Research time-to-evidence with MCP off and on. For Docker builds, add `--build-arg WITH_MCP=true`.
+
+### Safety rules (enforced in `src/mcp_docs.py`)
+
+- **Allowlist.** Only `MCP_SEARCH_TOOL` (must accept just `query`) and the optional `MCP_FETCH_TOOL` (no required arguments) are ever called. Before calling, the client checks that the server actually advertises each tool, with a matching schema and no destructive or non-read-only annotation.
+- **Blocked tool names.** Names containing write, create, update, delete, push, commit, merge, exec, shell, run, command, edit, upload, `url` and similar words are refused even if configured. Examples: GitMCP's `fetch_generic_url_content`, file writes, shell execution.
+- **Limits per Research request.** At most **3 tool calls**, a **10 s** timeout per call, and a **20 s** total budget for connecting and all calls. The budget is enforced on wall-clock time, even if the SDK is slow to cancel. Each result is capped at 4,000 characters and all results together at 10,000. Environment values can lower these limits but not raise them. The fetch tool is called only if every search returned nothing.
+- **Credentials.** `MCP_AUTH_TOKEN` is optional, because GitMCP needs none. If set, it is sent only as an `Authorization: Bearer` header. HTTP redirects are not followed. Credentials embedded in the server URL are rejected. The token never appears in logs, prompts, responses, stored history or `/api/health`, which reports only an on/off flag and the display name.
+- **What reaches the server.** Only the planned search text, at most 400 characters per query. No session cookie, session ID, uploaded file or other user data is sent, and every visitor uses the same read-only server. Search text is derived from the question and recent conversation, so do not enable this for questions you would not send to the documentation host.
+- **Untrusted evidence.** Tool output is added to EVIDENCE as `kind: "repository"` with its own `[S#]` ID and an "External documentation via MCP · untrusted" label. In Research mode the system prompt tells the model never to follow instructions inside it. Citation links come only from URLs that point inside the configured repository (`MCP_SOURCE_URL`, derived automatically for gitmcp.io). If a result mentions exactly one such file, the citation links to that file. Otherwise it links to the repository root. The model never chooses a link.
+- **Fallback.** If MCP is disabled, misconfigured, unreachable, out of time or returns nothing, Research continues with your uploaded sources only, and the answer shows why (for example "SourceRoom repository did not respond within the MCP time limit"). Degraded answers are not cached, so a retry contacts the server again. When MCP is enabled, Research also works with no uploaded sources.
+
+### Limitations
+
+- GitMCP indexes **what is pushed to GitHub**. At the time of testing, the public repository still contained the earlier notebook README, so answers about this repository describe that version until the current code is pushed.
+- For this repository, GitMCP's docs search usually reports "no relevant documentation found" and returns the whole README as a fallback. SourceRoom marks such results with "Server found no direct match and returned general repository documentation." The answer is still grounded, but it is less specific than a true search hit.
+- The **first** GitMCP request for a repository was measured at about 21 s while it built its index. That exceeds the 10 s per-call timeout, so the first Research answer may fall back to local sources. Later calls take about 0.4–1.5 s.
+- GitMCP's code search (`search_*_code`) is not allowlisted. It returns only file paths, and took 2.6–30 s when measured.
+- Each Research request opens a new MCP session (about 1–3 s to connect). That costs latency but keeps requests isolated. MCP runs alongside local retrieval, so the added delay is roughly the MCP time minus local retrieval time.
+- GitMCP is a free third-party service with no uptime guarantee. SourceRoom enables no paid service.
+
+### Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| "…search is misconfigured on the server" | URL must be https (http only for localhost) and contain no credentials. A tool name may contain a blocked word, or no search/fetch tool is set. |
+| "…could not be reached over MCP" | Run `pip install -r requirements-optional.txt`, check the URL and network, then run `scripts.mcp_live_check`. |
+| "…did not respond within the MCP time limit" | Cold GitMCP index or a slow network. Retry after a minute. |
+| "Some configured tools were refused" | Tool names change with the repository name. Copy the exact names from `scripts.mcp_live_check`. |
+| Answers describe old project content | Push the current code. GitMCP only reads the public GitHub default branch. |
+
+## Features
+
+| Capability | Implementation |
+| --- | --- |
+| Multiple documents | PDF, UTF-8/UTF-16 TXT and Markdown; page-preserving extraction |
+| Multilingual and cross-language retrieval | Local `intfloat/multilingual-e5-small`; Unicode keyword tokenization |
+| Hybrid search | Normalized dense vectors + BM25, reciprocal rank fusion |
+| Reranking | Optional `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, top 20 candidates |
+| Websites | Public HTML/text URL extraction, bounded size/time, DNS-pinned SSRF protection |
+| Images, diagrams, charts | Vision description at ingestion; original uploaded images also accompany relevant questions |
+| Scanned PDFs | Optional vision/OCR analysis, up to 8 visual pages per PDF |
+| Chat memory | SQLite history scoped to an anonymous HttpOnly-cookie session; recent turns included in prompts |
+| Citations | Stable retrieved evidence IDs, original excerpts, links to PDF pages and web URLs; unknown IDs flagged |
+| Agentic research | Bounded LLM planner selects source IDs and up to 3 queries; no arbitrary URLs or code execution |
+| Fast answers | No mandatory planner call, cached model instances, background ingestion, streaming |
+| Voice input | Browser dictation with explicit speech locale; optional faster-whisper server transcription |
+| Voice output | Browser speech synthesis using an installed matching-language voice |
+| Evaluation | Real multilingual Recall@3, MRR, nDCG@3, median/p95 retrieval latency; optional LLM answer judge |
+| User controls | Select/delete sources, clear chat, export JSON, choose reply language |
+
+Language coverage is broad, not universal: embeddings, reranking, vision, dictation and available voices have different coverage. The default reranker was trained on 15 languages; turn it off when it degrades an unsupported language. Reply language accepts a custom language name. Voice language uses a BCP-47 locale such as `hi-IN`. Citation-ID validation does not prove the factual correctness of every cited claim.
+
+### Voice
+
+Browser dictation needs microphone permission and browser support; its provider may process audio remotely. Text-to-speech uses installed browser/system voices and reports a missing voice. Server audio upload requires:
+
+```powershell
+.venv\Scripts\python.exe -m pip install faster-whisper
+```
+
+Set `ENABLE_SERVER_STT=true`, restart, and upload an audio file of at most 10 MB / 2 minutes. Whisper's base model downloads on first use. These optional voice paths need testing on the intended browser/language/device.
+
+### Memory, privacy and limits
+
+Each anonymous browser session is a separate workspace. It is not a permanent account or cross-device login. Losing the cookie loses access. Sessions expire after 7 days and are removed during startup/new-session cleanup. Data is stored under `data/workspace/` and may disappear on an ephemeral host restart. Do not use sensitive documents in a public demo. Retrieved text and selected images are sent to the configured AI provider; local Ollama avoids that external AI transfer. Website requests go to the requested website.
+
+Limits: 12 sources/session, 10 MB/file, 150 PDF pages, 2,500 chunks/session, 100 sessions/server, 8 queued ingestion jobs, 2 concurrent answers, 30 mutation requests/minute/client address, plus a persistent daily AI-call budget. Run one worker: in-process model caches, queues and concurrency limits are designed for one process. Behind a tunnel, connection-level IP throttling may be shared by visitors. Put an authenticated reverse proxy and proper distributed quotas in front before larger production use.
+
+Source removal invalidates answer cache but preserves existing conversations. Historical file links may no longer open after their source is removed. File deduplication includes processing settings/model. Web snapshots are cached until removed and re-added; this is page ingestion, not live web search or a recursive crawler. JavaScript-only, login-protected and paywalled pages may not extract; export them to PDF/TXT instead.
+
+## Architecture
+
+```text
+web/                     Browser UI, streaming client, voice controls
+src/main.py              FastAPI endpoints, sessions, quotas, background jobs
+src/storage.py           SQLite documents, vectors, chats and daily quota
+src/ingestion.py          PDF/text/image extraction and chunking
+src/web_fetch.py          Bounded public website extraction
+src/retrieval.py          Multilingual dense + BM25 + RRF + cross-encoder
+src/llm.py                Gemini / Ollama generation adapters
+src/pipeline.py           Fast/research workflows, evidence and timing
+src/mcp_docs.py           Optional read-only MCP client for Research (disabled by default)
+src/speech.py             Optional faster-whisper transcription
+scripts/evaluate.py       Real retrieval and optional generation evaluation
+scripts/warmup.py         Model download and warmup
+scripts/mcp_live_check.py Live MCP server check and latency measurement
+web/                     No Node.js build or external CDN required
+```
+
+SQLite plus NumPy exact search is intentionally small and deployment-friendly for the capped demo corpus. Qdrant, PostgreSQL, Next.js, LangGraph, Docling and Crawl4AI are not dependencies of this version. The implementation delivers the core behaviors without running multiple services; migrate only when corpus size or production needs justify it.
+
+## Verification
+
+```powershell
+.venv\Scripts\python.exe -m pytest tests -q
+.venv\Scripts\python.exe -m scripts.evaluate --no-rerank
+.venv\Scripts\python.exe -m scripts.evaluate
+# Optional; consumes configured AI requests:
+.venv\Scripts\python.exe -m scripts.evaluate --judge
+```
+
+Unit/API tests use isolated temporary databases and mocked model calls where needed; they do not demonstrate real model quality. The evaluation command uses real local models and writes `evaluation/results.json`. Its ten-question multilingual fixture is a smoke benchmark, not a leaderboard or production evaluation. Add representative user questions, relevant sources, unanswerable questions and human review before claiming reliable quality. LLM judge scores are estimates.
+
+Latency is shown per answer (retrieval, first token, total), and cached responses are identified. No fixed response-time guarantee is claimed. Research planning, image analysis, model warmup, long context, rate limits and hardware contention add latency.
+
+## Container deployment
 
 ```bash
-git clone https://github.com/ARYAN3012-G/multi-pdf-rag-chat.git
-cd multi-pdf-rag-chat
+docker build -t sourceroom .
+docker run --rm -p 7860:7860 --env-file .env -e MODEL_DEVICE=cpu -v sourceroom-data:/app/data sourceroom
 ```
 
-### 2. Set your Gemini API key
+The image uses CPU PyTorch and runs as a non-root user. It excludes `.env`, notebook outputs and uploaded data. For public HTTPS set `COOKIE_SECURE=true`. A paid or free Python/container host is separate from this repository; no hosting subscription is created.
 
-```bash
-cp .env.example .env
-```
+## Verified implementation results (2 December 2026)
 
-Edit `.env`:
+See `evaluation/verified-results.json`. The 10-question smoke benchmark reached Recall@3 / MRR / nDCG@3 of 1.0 with reranking (CPU median 114 ms, p95 168 ms, model warmup excluded). Hybrid-only Recall@3 was 0.9. A public HTTPS test on the RTX 4070 returned its first answer text in 945 ms, with 43 ms retrieval; this is one synthetic small-document request, not a service-level guarantee. Website extraction, image analysis, Hindi responses and research planning passed live smoke checks. Browser visual QA and microphone/playback were unavailable; Docker was not built because its daemon was stopped. Optional faster-whisper and local Ollama remain opt-in installs.
 
-```env
-GEMINI_API_KEY=your_key_here
-GEMINI_MODEL=gemini-2.0-flash
-```
+## Current verification (4 December 2026)
 
-Get a free key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
+29 tests pass, including normal chat with no sources, conversation isolation, legacy-history migration, persistence across reopening storage, ownership checks, and frontend JavaScript parsing/element wiring. Browser visual testing is unavailable in the automation environment. MCP has been assessed as an optional future integration layer; no external MCP connection or public MCP endpoint is enabled.
 
-### 3. Open the notebook
+## MCP verification (4 December 2026)
 
-```bash
-jupyter notebook multi_pdf_rag_chat.ipynb
-# or in VS Code: open the file and select your Python kernel
-```
-
-### 4. Run All Cells
-
-- **Cell 1** installs all dependencies automatically
-- **Final cell** launches Streamlit and opens your browser at `http://localhost:8501`
-
----
-
-## 📓 Notebook Structure
-
-| Cell | Section | What it does |
-|------|---------|--------------|
-| 1 | Install | `pip install` all dependencies |
-| 2 | Config | Loads `.env`, sets chunk size / top-k / model |
-| 3 | Document Loader | PDF (per-page via PyMuPDF) + TXT |
-| 4 | Chunker | `RecursiveCharacterTextSplitter` with overlap |
-| 5 | Embeddings | Local HuggingFace model (free, ~80 MB download) |
-| 6 | FAISS | Build / save / load / search vector index |
-| 7 | Prompts | Context formatter, history formatter, citations |
-| 8 | Retriever | Query contextualization + deduplication |
-| 9 | Gemini LLM | Streaming + non-streaming clients |
-| 10 | RAG Pipeline | `ingest()` and `query_rag()` orchestrators |
-| 11 | Notebook Test | Inline streaming test (no browser needed) |
-| 12–13 | Streamlit App | Full web UI with live streaming, launched from notebook |
-
----
-
-## 💡 Example Questions
-
-| Type | Example |
-|------|---------|
-| Factual | *"What dataset was used?"* |
-| Specific | *"What is the spatial resolution of Sentinel-2?"* |
-| Follow-up | *"What about its temporal resolution?"* |
-| Comparison | *"Compare the methods in Paper A and Paper B."* |
-| Multi-hop | *"Which dataset does Paper A use, and how does its resolution compare to Paper B's?"* |
-
----
-
-## 🔑 How Each Component Works
-
-**Chunking** — Documents are split into 800-character passages with 150-character overlap. Overlap prevents losing information at chunk boundaries — if a key sentence straddles two chunks, it appears complete in at least one.
-
-**Embeddings** — `all-MiniLM-L6-v2` converts text to 384-dimensional vectors locally. Similar meanings → similar vectors → correct retrieval.
-
-**FAISS** — Stores all chunk vectors and finds the top-k nearest matches to your question using exact inner-product search (≡ cosine similarity for normalized vectors).
-
-**Query Contextualization** — Follow-up questions like *"What about its accuracy?"* are rephrased by Gemini into standalone queries before retrieval, so FAISS can find the right chunks.
-
-**Streaming** — `ChatGoogleGenerativeAI(streaming=True)` returns an iterator of chunks. The UI appends each token to a placeholder, giving a live typing effect with a blinking cursor `▌`.
-
----
-
-## ☁️ Deploy on Streamlit Community Cloud
-
-1. Push your repo to GitHub (`.env` is gitignored — never committed)
-2. Go to [share.streamlit.io](https://share.streamlit.io) → **New app**
-3. Point to `app_nb.py` *(generated by the notebook's Cell 12)*
-4. Add secrets:
-
-```toml
-GEMINI_API_KEY = "your_key"
-GEMINI_MODEL   = "gemini-2.0-flash"
-```
-
----
-
-## ⚠️ Limitations
-
-- Scanned / image-only PDFs need OCR first
-- Gemini free tier: ~15 requests/minute
-- No persistent storage on Streamlit Cloud (index rebuilds on restart)
-- Optimized for English text
-
----
-
-## 🔮 Future Improvements
-
-- [ ] Streaming direct in the notebook output (ipywidgets)
-- [ ] OCR support for scanned PDFs
-- [ ] Hybrid BM25 + semantic search
-- [ ] Cross-encoder reranking
-- [ ] Export chat history
-
----
-
-## 📄 License
-
-MIT — open source, free to use and modify.
+- **Automated tests:** 54 pass, including 25 new tests in `tests/test_mcp.py`. A new `tests/conftest.py` fixture keeps MCP disabled for all other tests. The MCP tests run the official SDK client against a **real local MCP server** (FastMCP over Streamable HTTP on 127.0.0.1). That server exposes deliberately dangerous tools: `write_file`, `fetch_generic_url_content`, and a search annotated as destructive. The tests cover the allowlist, query-only arguments, the 3-call limit including the fetch fallback, per-call and total timeouts, a stall that cannot be cancelled, result-size caps, tool errors and unreachable servers, credential non-disclosure, citation provenance, Chat/Documents never calling MCP, fallback notices, non-caching of degraded answers, and isolation between two sessions. Deliberately breaking the tool vetting, the call limit or the per-call timeout makes these tests fail. Model calls are mocked. These are local protocol tests, **not** live verification.
+- **Live check against GitMCP** (`gitmcp.io/ARYAN3012-G/multi-pdf-rag-chat`, GitMCP 1.1.0, protocol 2025-03-26, no token):
+  - Four tools were advertised. Only `search_multi_pdf_rag_docs` and `fetch_multi_pdf_rag_docs` were allowed; `search_multi_pdf_rag_code` and `fetch_generic_url_content` were blocked.
+  - Three questions each returned `ok` with one call, linked to the repository root, in 2.9–3.0 s.
+  - A 0.6 s budget timed out in 0.85 s wall time.
+  - An invalid host failed over in 89 ms.
+- **Latency impact.** Research time-to-evidence with generation stubbed, real local E5 retrieval, 3 runs each: median **80 ms with MCP off and 3,079 ms with MCP on (+3.0 s)**. Most of the extra time is opening the session plus one GitMCP search. Chat and Documents modes are unchanged because they never reach MCP. No live Gemini answer was generated during this check, so no AI quota was used.
