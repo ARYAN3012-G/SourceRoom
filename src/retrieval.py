@@ -1,7 +1,7 @@
 """Small-corpus hybrid retrieval; no external vector service or pickle loading."""
 import math
 import threading
-from collections import Counter
+from collections import Counter, OrderedDict
 from functools import lru_cache
 
 import numpy as np
@@ -10,6 +10,11 @@ import regex
 from .config import settings
 
 MODEL_LOCK = threading.RLock()
+INDEX_LOCK = threading.Lock()
+# Per-session in-memory index: vectors and BM25 token counts are rebuilt only
+# when that session's chunk set changes, not on every question.
+INDEXES = OrderedDict()
+MAX_INDEXES = 16
 
 
 @lru_cache(maxsize=1)
@@ -43,18 +48,24 @@ def tokens(text):
     return words
 
 
-def bm25(query, documents):
-    counts = [Counter(tokens(d)) for d in documents]
+def bm25_counts(query, counts):
     lengths = [sum(c.values()) for c in counts]
     avg = sum(lengths) / max(1, len(lengths)) or 1
-    scores = np.zeros(len(documents))
+    scores = np.zeros(len(counts))
     for term in set(tokens(query)):
         df = sum(term in c for c in counts)
+        if not df:
+            continue
         idf = math.log(1 + (len(counts) - df + .5) / (df + .5))
         for i, c in enumerate(counts):
             tf = c[term]
-            scores[i] += idf * tf * 2.5 / (tf + 1.5 * (.25 + .75 * lengths[i] / avg))
+            if tf:
+                scores[i] += idf * tf * 2.5 / (tf + 1.5 * (.25 + .75 * lengths[i] / avg))
     return scores
+
+
+def bm25(query, documents):
+    return bm25_counts(query, [Counter(tokens(d)) for d in documents])
 
 
 def fuse(rankings):
@@ -65,30 +76,88 @@ def fuse(rankings):
     return [item for item, _ in scores.most_common()]
 
 
-def search(store, sid, question, selected=None, rerank=True, top_k=6):
-    rows = store.chunks(sid, selected)
-    if not rows:
+def invalidate_index(sid):
+    with INDEX_LOCK:
+        INDEXES.pop(sid, None)
+
+
+def session_index(store, sid):
+    fingerprint = store.chunk_fingerprint(sid)
+    with INDEX_LOCK:
+        cached = INDEXES.get(sid)
+        if cached and cached['fingerprint'] == fingerprint:
+            INDEXES.move_to_end(sid)
+            return cached
+    rows = store.chunks(sid)
+    index = {'fingerprint': fingerprint,
+             'rows': [{k: v for k, v in r.items() if k != 'vector'} for r in rows],
+             'matrix': np.stack([np.frombuffer(r['vector'], dtype=np.float32) for r in rows]) if rows else None,
+             'counts': [Counter(tokens(r['text'])) for r in rows]}
+    with INDEX_LOCK:
+        INDEXES[sid] = index
+        INDEXES.move_to_end(sid)
+        while len(INDEXES) > MAX_INDEXES:
+            INDEXES.popitem(last=False)
+    return index
+
+
+def diversify(order, rows, top_k):
+    """Keep one source from crowding out others when several are relevant."""
+    sources = {rows[i]['source'] for i in order}
+    if len(sources) < 2:
+        return order[:top_k]
+    cap = max(2, math.ceil(top_k / 2))
+    picked, used, overflow = [], Counter(), []
+    for i in order:
+        if used[rows[i]['source']] < cap:
+            picked.append(i)
+            used[rows[i]['source']] += 1
+        else:
+            overflow.append(i)
+        if len(picked) == top_k:
+            return picked
+    return (picked + overflow)[:top_k]
+
+
+def search(store, sid, question, selected=None, rerank=True, top_k=6, context=''):
+    """Hybrid search. `context` is an optional follow-up rewrite (previous
+    question + current one); candidates come from both, so a topic change in
+    the follow-up no longer drags retrieval back to the old topic."""
+    index = session_index(store, sid)
+    positions = [i for i, r in enumerate(index['rows']) if not selected or r['source'] in selected]
+    if not positions:
         return [], {'candidates': 0, 'reranked': False}
+    rows = [index['rows'][i] for i in positions]
     if any(r['model'] != settings.embedding_model for r in rows):
         raise ValueError('Embedding model changed. Delete and re-upload these documents to rebuild their index.')
-    matrix = np.stack([np.frombuffer(r['vector'], dtype=np.float32) for r in rows])
-    dense = matrix @ embed([question], query=True)[0]
-    lexical = bm25(question, [r['text'] for r in rows])
-    ranks = [np.argsort(-dense)[:30].tolist(), [int(i) for i in np.argsort(-lexical)[:30] if lexical[i] > 0]]
-    candidates = fuse(ranks)[:20]
+    matrix = index['matrix'][positions]
+    counts = [index['counts'][i] for i in positions]
+    queries = [question] + ([context] if context and context != question else [])
+    vectors = embed(queries, query=True)
+    rankings, dense = [], None
+    for q, vector in zip(queries, vectors):
+        scores = matrix @ vector
+        dense = scores if dense is None else np.maximum(dense, scores)
+        lexical = bm25_counts(q, counts)
+        rankings += [np.argsort(-scores)[:30].tolist(), [int(i) for i in np.argsort(-lexical)[:30] if lexical[i] > 0]]
+    candidates = fuse(rankings)[:20]
     used_rerank = False
     warning = ''
     if rerank and candidates:
         try:
             with MODEL_LOCK:
-                scores = reranking_model().predict([(question, rows[i]['text']) for i in candidates], batch_size=8)
-            candidates = [i for _, i in sorted(zip(scores, candidates), reverse=True)]
+                model = reranking_model()
+                best = None
+                for q in queries:
+                    scores = np.asarray(model.predict([(q, rows[i]['text']) for i in candidates], batch_size=8), dtype=float)
+                    best = scores if best is None else np.maximum(best, scores)
+            candidates = [i for _, i in sorted(zip(best, candidates), key=lambda pair: -pair[0])]
             used_rerank = True
         except (OSError, RuntimeError, ValueError):
             warning = 'Reranker unavailable; using hybrid ranking.'
     result = []
-    for i in candidates[:top_k]:
-        row = {k: v for k, v in rows[i].items() if k not in ('vector', 'model')}
+    for i in diversify(candidates, rows, top_k):
+        row = {k: v for k, v in rows[i].items() if k != 'model'}
         row['dense_score'] = float(dense[i])
         result.append(row)
     return result, {'candidates': len(candidates), 'reranked': used_rerank, 'warning': warning}

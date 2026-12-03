@@ -105,6 +105,12 @@ class Store:
                            (f'{source}-{i}', source, chunk['page'], chunk['text'], vector.astype('float32').tobytes(), model))
             db.execute("UPDATE sources SET status='ready', error='' WHERE id=?", (source,))
 
+    def chunk_fingerprint(self, sid):
+        # Cheap change detector for the in-memory retrieval index.
+        with self.connect() as db:
+            return tuple(tuple(r) for r in db.execute('''SELECT s.id, COUNT(c.id), s.status FROM sources s
+                LEFT JOIN chunks c ON c.source=s.id WHERE s.session=? GROUP BY s.id ORDER BY s.id''', (sid,)))
+
     def chunks(self, sid, selected=None):
         with self.connect() as db:
             rows = db.execute('''SELECT c.*, s.name, s.kind, s.url FROM chunks c

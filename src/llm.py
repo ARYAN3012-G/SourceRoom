@@ -1,6 +1,7 @@
 import base64
 import json
 import os
+import time
 from functools import lru_cache
 
 import httpx
@@ -43,7 +44,33 @@ def client():
     return genai.Client(api_key=key, http_options={'timeout': 60000})
 
 
+RETRY_DELAYS = (1.5, 3.0)  # bounded: at most 2 retries, ~4.5 s extra wait
+
+
+def retryable(exc):
+    if isinstance(exc, (httpx.TransportError, TimeoutError)):
+        return True
+    text = str(exc).lower()
+    return any(marker in text for marker in ('429', '503', 'resource_exhausted', 'unavailable', 'overloaded'))
+
+
 def stream(prompt, system=SYSTEM, images=None):
+    """Stream text; retry transient provider errors only before the first token,
+    so a partially streamed answer is never duplicated."""
+    for attempt in range(len(RETRY_DELAYS) + 1):
+        started = False
+        try:
+            for text in _stream_once(prompt, system, images):
+                started = True
+                yield text
+            return
+        except Exception as exc:
+            if started or attempt == len(RETRY_DELAYS) or not retryable(exc):
+                raise
+            time.sleep(RETRY_DELAYS[attempt])
+
+
+def _stream_once(prompt, system, images):
     if settings.provider == 'ollama':
         message = {'role': 'user', 'content': prompt}
         if images:

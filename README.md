@@ -210,3 +210,13 @@ See `evaluation/verified-results.json`. The 10-question smoke benchmark reached 
   - A 0.6 s budget timed out in 0.85 s wall time.
   - An invalid host failed over in 89 ms.
 - **Latency impact.** Research time-to-evidence with generation stubbed, real local E5 retrieval, 3 runs each: median **80 ms with MCP off and 3,079 ms with MCP on (+3.0 s)**. Most of the extra time is opening the session plus one GitMCP search. Chat and Documents modes are unchanged because they never reach MCP. No live Gemini answer was generated during this check, so no AI quota was used.
+
+## Retrieval and reliability update (4 December 2026)
+
+- **Follow-up questions.** Short follow-ups are searched with the raw question and with the previous question joined to it. Candidates from both are merged, and reranking keeps the better score of the two. Before, the previous question was always prepended, so changing topic pulled retrieval back to the old topic. Measured with real E5 and reranker models on the evaluation corpus, top-1 accuracy on 10 topic-change follow-ups went from **3/10 to 10/10**. Pronoun follow-ups ("and its revisit?") still use the earlier context.
+- **Per-session index cache.** Vectors and BM25 token counts are kept in memory and rebuilt only when that session's sources or chunks change. At the 2,500-chunk cap, hybrid search went from **381 ms to 34 ms** median.
+- **Source diversity.** When several sources match, one source can supply at most half the results (minimum 2), unless no other source has candidates.
+- **Provider retries.** Transient Gemini/Ollama errors (429, 503, network) are retried up to 2 times with 1.5 s and 3 s backoff, but only before the first token, so a partly streamed answer is never duplicated. Authentication and model errors are not retried.
+- **Citation formats.** `[S1; S2]` and short ranges such as `[S1-S3]` or `[S1–S3]` are now validated and linked.
+- **CI.** `.github/workflows/tests.yml` runs the test suite on every push and pull request, with CPU PyTorch and no secrets.
+- **Results.** 63 tests pass locally. The real-model smoke benchmark is unchanged from 2 December: hybrid Recall@3 is 0.9, and reranked Recall@3, MRR and nDCG@3 are all 1.0.
