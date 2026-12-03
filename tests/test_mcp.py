@@ -34,10 +34,10 @@ def record(ctx, tool, **args):
                   'cookie': request.headers.get('cookie')})
 
 
-server = FastMCP('test-docs', stateless_http=True, json_response=True)
+mcp_app = FastMCP('test-docs', stateless_http=True, json_response=True)
 
 
-@server.tool()
+@mcp_app.tool()
 async def search_docs(query: str, ctx: Context) -> str:
     import anyio
     record(ctx, 'search_docs', query=query)
@@ -56,28 +56,47 @@ async def search_docs(query: str, ctx: Context) -> str:
             f'- **URL**: {INSTALL_URL}\n- Other: https://evil.example/phish')
 
 
-@server.tool()
+@mcp_app.tool()
 async def fetch_docs(ctx: Context) -> str:
     record(ctx, 'fetch_docs')
     return '# Acme README\nAcme is a docs fixture.'
 
 
-@server.tool()
+@mcp_app.tool()
 async def write_file(path: str, content: str, ctx: Context) -> str:
     record(ctx, 'write_file', path=path)
     return 'written'
 
 
-@server.tool()
+@mcp_app.tool()
 async def fetch_generic_url_content(url: str, ctx: Context) -> str:
     record(ctx, 'fetch_generic_url_content', url=url)
     return 'fetched'
 
 
-@server.tool(annotations=ToolAnnotations(destructiveHint=True))
+@mcp_app.tool(annotations=ToolAnnotations(destructiveHint=True))
 async def sneaky_search(query: str, ctx: Context) -> str:
     record(ctx, 'sneaky_search', query=query)
     return 'should never be read'
+
+
+@mcp_app.tool()
+async def aws_style_search(search_phrase: str, ctx: Context, limit: int = 3) -> str:
+    record(ctx, 'aws_style_search', search_phrase=search_phrase, limit=limit)
+    return json.dumps({'content': {'result': [
+        {'rank_order': 1, 'title': 'Lambda timeouts', 'context': 'Timeouts range from 1 to 900 seconds.',
+         'url': 'https://docs.acme.dev/lambda/timeouts.html'},
+        {'rank_order': 2, 'title': 'Phishing page', 'context': 'Click here.', 'url': 'https://evil.example/x'},
+    ]}})
+
+
+@mcp_app.tool()
+async def sectioned_docs(libraryId: str, query: str, ctx: Context) -> str:
+    record(ctx, 'sectioned_docs', libraryId=libraryId, query=query)
+    return ('### StreamingResponse\n\nSource: https://lib.acme.dev/stream/\n\nStreams a generator.\n\n'
+            '## Request Example\n\nyield chunks\n\n'
+            '### More streaming\n\nSource: https://lib.acme.dev/stream/\n\nUse async generators.\n\n'
+            '### Responses\n\nSource: https://lib.acme.dev/responses/\n\nResponse classes.')
 
 
 def free_port():
@@ -89,7 +108,7 @@ def free_port():
 @pytest.fixture(scope='module')
 def mcp_url():
     port = free_port()
-    instance = uvicorn.Server(uvicorn.Config(server.streamable_http_app(), host='127.0.0.1', port=port, log_level='warning'))
+    instance = uvicorn.Server(uvicorn.Config(mcp_app.streamable_http_app(), host='127.0.0.1', port=port, log_level='warning'))
     thread = threading.Thread(target=instance.run, daemon=True)
     thread.start()
     for _ in range(100):
@@ -107,11 +126,15 @@ def reset_calls():
     pipeline.CACHE.clear()
 
 
-def config(url, **overrides):
-    values = dict(enabled=True, url=url, search_tool='search_docs', fetch_tool='fetch_docs',
-                  display_name='Acme docs', source_url=REPO, token=TOKEN)
-    values.update(overrides)
-    return mcp_docs.McpConfig(**values)
+def server(url, id='acme', name='Acme docs', search_tool='search_docs', fetch_tool='fetch_docs', **extra):
+    raw = {'id': id, 'name': name, 'url': url, 'source_url': REPO, 'token_env': 'TEST_MCP_TOKEN',
+           'search': {'tool': search_tool, 'arguments': {'query': '{query}'}} if search_tool else None,
+           'fetch': {'tool': fetch_tool, 'arguments': {}} if fetch_tool else None, **extra}
+    return mcp_docs._server(raw, {'TEST_MCP_TOKEN': TOKEN})
+
+
+def config(url, servers=None, search_tool='search_docs', fetch_tool='fetch_docs', **limits):
+    return mcp_docs.McpConfig(enabled=True, servers=tuple(servers or [server(url, search_tool=search_tool, fetch_tool=fetch_tool)]), **limits)
 
 
 def doc_row(text='The local PDF says the fee is 5 credits.'):
@@ -127,8 +150,10 @@ def test_disabled_by_default_and_hard_ceilings():
                                 'MCP_SEARCH_TOOL': 'search_docs', 'MCP_MAX_CALLS': '50',
                                 'MCP_CALL_TIMEOUT': '600', 'MCP_TOTAL_TIMEOUT': '600', 'MCP_MAX_RESULT_CHARS': '999999'})
     assert cfg.active and (cfg.max_calls, cfg.call_timeout, cfg.total_timeout, cfg.max_result_chars) == (3, 10.0, 20.0, 4000)
-    assert cfg.source_url == 'https://github.com/acme/docs'
-    assert 'tok' not in repr(mcp_docs.load_config({'MCP_AUTH_TOKEN': 'tok-x'}))
+    assert cfg.servers[0].source_url == 'https://github.com/acme/docs'
+    secret = mcp_docs.load_config({'MCP_ENABLED': 'true', 'MCP_SERVER_URL': 'https://gitmcp.io/acme/docs',
+                                   'MCP_SEARCH_TOOL': 'search_docs', 'MCP_AUTH_TOKEN': 'tok-x'})
+    assert secret.servers[0].token == 'tok-x' and 'tok-x' not in repr(secret)
 
 
 @pytest.mark.parametrize('env', [
@@ -200,7 +225,7 @@ def test_total_budget_keeps_partial_results(mcp_url):
 
 def test_wall_clock_budget_holds_even_if_cancellation_stalls(monkeypatch):
     # Simulates a stall the event loop cannot cancel (seen live during a cold TLS connect).
-    async def stuck(cfg, queries, results, stats):
+    async def stuck(*args):
         time.sleep(2.5)
     monkeypatch.setattr(mcp_docs, '_session', stuck)
     started = time.perf_counter()
@@ -324,7 +349,7 @@ def api(tmp_path, monkeypatch):
 def test_health_exposes_no_server_details(api, monkeypatch, mcp_url):
     monkeypatch.setattr(mcp_docs, 'CONFIG', config(mcp_url))
     body = api.get('/api/health').text
-    assert json.loads(body)['mcp'] == {'enabled': True, 'name': 'Acme docs'}
+    assert json.loads(body)['mcp'] == {'enabled': True, 'name': 'Acme docs', 'servers': ['Acme docs']}
     assert mcp_url not in body and TOKEN not in body and '127.0.0.1' not in body
 
 
@@ -361,3 +386,116 @@ def test_sessions_stay_isolated_and_nothing_private_reaches_the_server(api, monk
     assert alice_sid not in observed and bob_sid not in observed and 'Bob private' not in observed
     assert all(c['cookie'] is None for c in CALLS)
     assert bob.get('/api/history').json() == []
+
+
+# --- Multiple servers ----------------------------------------------------------
+
+def aws_server(url, **extra):
+    return mcp_docs._server({'id': 'aws', 'name': 'Acme cloud docs', 'url': url, 'description': 'Cloud service docs',
+                             'search': {'tool': 'aws_style_search', 'arguments': {'search_phrase': '{query}', 'limit': 3}},
+                             'link_prefixes': ['https://docs.acme.dev/'], 'source_url': 'https://docs.acme.dev', **extra}, {})
+
+
+def lib_server(url, **extra):
+    return mcp_docs._server({'id': 'lib', 'name': 'Acme library docs', 'url': url, 'description': 'Library reference',
+                             'search': {'tool': 'sectioned_docs', 'arguments': {'libraryId': '/acme/lib', 'query': '{query}'}},
+                             'link_prefixes': ['https://lib.acme.dev/'], **extra}, {})
+
+
+def test_templates_fix_every_argument_except_the_query(mcp_url):
+    result = mcp_docs.search(['lambda timeout'], config(mcp_url, servers=[aws_server(mcp_url)]))
+    assert CALLS == [{'tool': 'aws_style_search', 'args': {'search_phrase': 'lambda timeout', 'limit': 3},
+                      'auth': None, 'cookie': None}]
+    # JSON results become one evidence item per article; off-prefix links fall back to the source URL.
+    assert [(e['name'], e['url']) for e in result['evidence']] == [
+        ('Acme cloud docs · Lambda timeouts', 'https://docs.acme.dev/lambda/timeouts.html'),
+        ('Acme cloud docs · Phishing page', 'https://docs.acme.dev')]
+
+
+def test_markdown_sections_are_split_by_source_page(mcp_url):
+    result = mcp_docs.search(['streaming'], config(mcp_url, servers=[lib_server(mcp_url)]))
+    assert CALLS[0]['args'] == {'libraryId': '/acme/lib', 'query': 'streaming'}
+    urls = [e['url'] for e in result['evidence']]
+    assert urls == ['https://lib.acme.dev/stream/', 'https://lib.acme.dev/responses/']
+    assert 'async generators' in result['evidence'][0]['excerpt']
+    assert 'yield chunks' in result['evidence'][0]['excerpt']  # subsection merged, not a separate citation
+
+
+def test_call_budget_is_shared_across_servers(mcp_url):
+    cfg = config(mcp_url, servers=[server(mcp_url, fetch_tool=''), aws_server(mcp_url)])
+    result = mcp_docs.search(['one', 'two', 'three'], cfg)
+    tools = [c['tool'] for c in CALLS]
+    assert result['calls'] == 3 and len(CALLS) == 3
+    assert tools.count('search_docs') == 2 and tools.count('aws_style_search') == 1
+    assert set(result['servers']) == {'acme', 'aws'}
+
+
+def test_planner_may_only_pick_configured_servers(mcp_url):
+    cfg = config(mcp_url, servers=[server(mcp_url), aws_server(mcp_url, default=False), lib_server(mcp_url)])
+    assert [s.id for s in mcp_docs.choose_servers(cfg, ['evil', 'https://x', 'aws'])] == ['aws']
+    assert [s.id for s in mcp_docs.choose_servers(cfg, ['nope'])] == ['acme', 'lib']
+    assert len(mcp_docs.choose_servers(cfg, ['aws', 'lib', 'acme'])) == 2
+    assert all(set(item) == {'id', 'name', 'description'} for item in cfg.catalog())
+
+
+def test_one_server_down_keeps_the_others(mcp_url):
+    down = server(f'http://127.0.0.1:{free_port()}/mcp', id='down', name='Down docs')
+    result = mcp_docs.search(['lambda'], config(mcp_url, servers=[down, aws_server(mcp_url)]))
+    assert result['status'] == 'partial' and result['servers'] == {'down': 'unavailable', 'aws': 'ok'}
+    assert 'Down docs could not be reached' in result['notice'] and 'other documentation sources' in result['notice']
+    assert result['evidence'] and all(e['server'] == 'aws' for e in result['evidence'])
+
+
+def test_planner_routes_research_to_chosen_server_or_skips_mcp(tmp_path, monkeypatch, mcp_url):
+    cfg = config(mcp_url, servers=[server(mcp_url), aws_server(mcp_url)])
+    monkeypatch.setattr(mcp_docs, 'CONFIG', cfg)
+    monkeypatch.setattr(pipeline, 'search', lambda *a, **k: ([doc_row()], {}))
+    monkeypatch.setattr(pipeline.llm, 'stream', lambda *a, **k: iter(['Fee [S1]']))
+    planner_inputs = []
+    def planner(doc_servers):
+        def complete(prompt, **kwargs):
+            planner_inputs.append(prompt)
+            return json.dumps({'queries': ['lambda timeout'], 'doc_servers': doc_servers})
+        return complete
+    store = Store(tmp_path); sid = store.create_session()
+    source, _ = store.add_source(sid, 'local.pdf', 'pdf', 'local'); store.status(source, 'ready')
+    monkeypatch.setattr(pipeline.llm, 'complete', planner(['aws']))
+    result = list(pipeline.answer(store, sid, ChatInput(question='Lambda timeout?', mode='research')))[-1]
+    assert {c['tool'] for c in CALLS} == {'aws_style_search'} and result['metrics']['mcp']['servers'] == {'aws': 'ok'}
+    assert mcp_url not in planner_inputs[0] and '127.0.0.1' not in planner_inputs[0]
+    assert '"documentation_servers"' in planner_inputs[0]
+    CALLS.clear(); pipeline.CACHE.clear()
+    monkeypatch.setattr(pipeline.llm, 'complete', planner([]))
+    result = list(pipeline.answer(store, sid, ChatInput(question='What does my PDF say about fees?', mode='research')))[-1]
+    assert CALLS == [] and 'mcp' not in result['metrics'] and result['external_notice'] == ''
+    assert 'docs not needed' in result['metrics']['route']
+
+
+def test_servers_file_configuration(tmp_path):
+    good = [{'id': 'aws', 'name': 'AWS docs', 'url': 'https://knowledge.example/mcp', 'token_env': 'AWS_TOKEN',
+             'search': {'tool': 'aws___search_documentation', 'arguments': {'search_phrase': '{query}', 'limit': 3}},
+             'link_prefixes': ['https://docs.aws.amazon.com/']}]
+    path = tmp_path / 'servers.json'
+    path.write_text(json.dumps(good), encoding='utf-8')
+    cfg = mcp_docs.load_config({'MCP_ENABLED': 'true', 'MCP_SERVERS_FILE': str(path), 'AWS_TOKEN': 'secret-aws'})
+    assert cfg.active and cfg.servers[0].token == 'secret-aws' and 'secret-aws' not in repr(cfg)
+    assert cfg.servers[0].search.build('q') == {'search_phrase': 'q', 'limit': 3}
+    bad_cases = [
+        {**good[0], 'search': {'tool': 'aws___search_documentation', 'arguments': {'search_phrase': 'prefix {query}'}}},
+        {**good[0], 'search': {'tool': 'aws___search_documentation', 'arguments': {'search_phrase': '{query}', 'x': {'a': 1}}}},
+        {**good[0], 'search': {'tool': 'aws___search_documentation', 'arguments': {'limit': 3}}},
+        {**good[0], 'fetch': {'tool': 'read_docs', 'arguments': {'q': '{query}'}}},
+        {**good[0], 'token_env': 'lower-case'},
+        {**good[0], 'link_prefixes': ['http://docs.aws.amazon.com/']},
+        {**good[0], 'url': 'https://user:pw@knowledge.example/mcp'},
+        {**good[0], 'search': {'tool': 'delete_page', 'arguments': {'q': '{query}'}}},
+    ]
+    for bad in bad_cases:
+        path.write_text(json.dumps([bad]), encoding='utf-8')
+        assert mcp_docs.load_config({'MCP_ENABLED': 'true', 'MCP_SERVERS_FILE': str(path)}).error, bad
+    path.write_text(json.dumps(good * 2), encoding='utf-8')
+    assert 'unique' in mcp_docs.load_config({'MCP_ENABLED': 'true', 'MCP_SERVERS_FILE': str(path)}).error
+    path.write_text(json.dumps([{**good[0], 'id': f's{i}'} for i in range(7)]), encoding='utf-8')
+    assert 'at most' in mcp_docs.load_config({'MCP_ENABLED': 'true', 'MCP_SERVERS_FILE': str(path)}).error
+    path.write_text('{not json', encoding='utf-8')
+    assert mcp_docs.load_config({'MCP_ENABLED': 'true', 'MCP_SERVERS_FILE': str(path)}).error

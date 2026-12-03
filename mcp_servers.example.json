@@ -1,0 +1,41 @@
+[
+  {
+    "id": "repo",
+    "name": "SourceRoom repository",
+    "description": "This project's own README and documentation on GitHub",
+    "url": "https://gitmcp.io/ARYAN3012-G/multi-pdf-rag-chat",
+    "search": {"tool": "search_multi_pdf_rag_docs", "arguments": {"query": "{query}"}},
+    "fetch": {"tool": "fetch_multi_pdf_rag_docs", "arguments": {}},
+    "default": true
+  },
+  {
+    "id": "fastapi",
+    "name": "FastAPI docs (Context7)",
+    "description": "Official FastAPI framework documentation: routing, responses, streaming, dependencies",
+    "url": "https://mcp.context7.com/mcp",
+    "search": {"tool": "query-docs", "arguments": {"libraryId": "/websites/fastapi_tiangolo", "query": "{query}"}},
+    "link_prefixes": ["https://fastapi.tiangolo.com/"],
+    "source_url": "https://fastapi.tiangolo.com",
+    "default": true
+  },
+  {
+    "id": "mslearn",
+    "name": "Microsoft Learn",
+    "description": "Microsoft documentation: Azure, .NET, Windows, PowerShell, Microsoft 365",
+    "url": "https://learn.microsoft.com/api/mcp",
+    "search": {"tool": "microsoft_docs_search", "arguments": {"query": "{query}"}},
+    "link_prefixes": ["https://learn.microsoft.com/"],
+    "source_url": "https://learn.microsoft.com",
+    "default": false
+  },
+  {
+    "id": "aws",
+    "name": "AWS documentation",
+    "description": "Amazon Web Services documentation: Lambda, S3, EC2 and other AWS services",
+    "url": "https://knowledge-mcp.global.api.aws",
+    "search": {"tool": "aws___search_documentation", "arguments": {"search_phrase": "{query}", "limit": 3}},
+    "link_prefixes": ["https://docs.aws.amazon.com/", "https://aws.amazon.com/"],
+    "source_url": "https://docs.aws.amazon.com",
+    "default": false
+  }
+]

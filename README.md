@@ -80,9 +80,41 @@ Restart the server, then verify against the real server. The check makes no Gemi
 
 The check prints the tools the server advertises and whether each is allowed or blocked. It then runs sample searches and measures Research time-to-evidence with MCP off and on. For Docker builds, add `--build-arg WITH_MCP=true`.
 
+### Multiple documentation servers
+
+To search more than one documentation source, copy `mcp_servers.example.json` to `mcp_servers.json` and set the following in `.env`:
+
+```ini
+MCP_ENABLED=true
+MCP_SERVERS_FILE=mcp_servers.json
+```
+
+The example file contains four free servers that need no key. Each was verified live on 4 December 2026:
+
+| id | Server | Allowed tool | Citations link to |
+| --- | --- | --- | --- |
+| `repo` | GitMCP for this repository | `search_multi_pdf_rag_docs` (+ `fetch_multi_pdf_rag_docs` fallback) | the GitHub repository |
+| `fastapi` | Context7, FastAPI library | `query-docs` with a fixed `libraryId` | the exact fastapi.tiangolo.com page |
+| `mslearn` | Microsoft Learn | `microsoft_docs_search` | each learn.microsoft.com article |
+| `aws` | AWS Knowledge | `aws___search_documentation` (limit 3) | each docs.aws.amazon.com page |
+
+Each server entry includes:
+- `id`, `name` and `description`. Only these are shown to the planner.
+- `url`.
+- A `search` tool with an **argument template**. Exactly one argument is `"{query}"`; every other argument is a fixed literal set by the admin.
+- An optional `fetch` tool, with no `{query}`.
+- `link_prefixes`: the only URL prefixes allowed as citation links.
+- `source_url`: the fallback link.
+- `token_env`: optional. It names an environment variable that holds the server's token; tokens are never written in the file.
+- `default`: whether the server is used when the planner chooses none.
+
+Up to 6 servers can be configured. For each Research question the planner picks **at most 2** by ID, or none if the uploads are enough, in which case MCP is skipped entirely. Unknown IDs are ignored. The chosen servers run concurrently but share **one** budget: 3 tool calls, 20 s and 10,000 characters per question. JSON results (MS Learn, AWS) and Markdown sections with a `Source:` line (Context7) are split into one citation per page.
+
+Servers that need each user's own login are deliberately not supported, because visitors are anonymous and every credential is a server-wide credential. That rules out Gmail, Google Drive, Slack and Notion.
+
 ### Safety rules (enforced in `src/mcp_docs.py`)
 
-- **Allowlist.** Only `MCP_SEARCH_TOOL` (must accept just `query`) and the optional `MCP_FETCH_TOOL` (no required arguments) are ever called. Before calling, the client checks that the server actually advertises each tool, with a matching schema and no destructive or non-read-only annotation.
+- **Allowlist.** Only each server's configured search tool and optional fetch tool are ever called, with the admin's fixed arguments. In single-server mode these are `MCP_SEARCH_TOOL`, which receives `query`, and `MCP_FETCH_TOOL`, which receives no arguments. Before calling, the client checks that the server actually advertises each tool, that its schema accepts exactly the configured arguments, and that it has no destructive or non-read-only annotation.
 - **Blocked tool names.** Names containing write, create, update, delete, push, commit, merge, exec, shell, run, command, edit, upload, `url` and similar words are refused even if configured. Examples: GitMCP's `fetch_generic_url_content`, file writes, shell execution.
 - **Limits per Research request.** At most **3 tool calls**, a **10 s** timeout per call, and a **20 s** total budget for connecting and all calls. The budget is enforced on wall-clock time, even if the SDK is slow to cancel. Each result is capped at 4,000 characters and all results together at 10,000. Environment values can lower these limits but not raise them. The fetch tool is called only if every search returned nothing.
 - **Credentials.** `MCP_AUTH_TOKEN` is optional, because GitMCP needs none. If set, it is sent only as an `Authorization: Bearer` header. HTTP redirects are not followed. Credentials embedded in the server URL are rejected. The token never appears in logs, prompts, responses, stored history or `/api/health`, which reports only an on/off flag and the display name.
@@ -220,3 +252,9 @@ See `evaluation/verified-results.json`. The 10-question smoke benchmark reached 
 - **Citation formats.** `[S1; S2]` and short ranges such as `[S1-S3]` or `[S1–S3]` are now validated and linked.
 - **CI.** `.github/workflows/tests.yml` runs the test suite on every push and pull request, with CPU PyTorch and no secrets.
 - **Results.** 63 tests pass locally. The real-model smoke benchmark is unchanged from 2 December: hybrid Recall@3 is 0.9, and reranked Recall@3, MRR and nDCG@3 are all 1.0.
+
+## Multi-server MCP update (4 December 2026)
+
+- **Automated tests:** 70 pass. New tests cover argument templates (the server receives exactly the admin's fixed arguments plus the query), per-page splitting of JSON and Markdown results, link vetting (an off-prefix "phishing" link falls back to the source URL), the shared 3-call budget across servers, planner server choice (unknown IDs ignored, at most 2, MCP skipped when not needed, no server URLs shown to the planner), one server down while another answers, and rejection of unsafe server files.
+- **Live check** with `mcp_servers.example.json`: all four servers connected and only the allowlisted tools were permitted. For example, Context7 returned three FastAPI pages with exact links, and AWS returned three Lambda reference pages.
+- **Latency.** Research time-to-evidence with the two default servers (GitMCP and Context7), generation stubbed, 4 runs: median **26 ms with MCP off and 3,915 ms with MCP on (+3.9 s)**. The servers run concurrently, so two servers cost about as much as the slower one.

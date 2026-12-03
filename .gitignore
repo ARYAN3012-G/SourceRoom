@@ -47,3 +47,6 @@ evaluation/results.json
 .pytest_cache/
 .tools/
 .runtime/
+
+# Local MCP server list (copy of mcp_servers.example.json)
+mcp_servers.json

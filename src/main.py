@@ -101,7 +101,8 @@ def health():
             'server_stt': os.getenv('ENABLE_SERVER_STT', 'false').lower() == 'true',
             'embedding_model': settings.embedding_model, 'max_upload_mb': 10,
             # Only an on/off flag and display name; never the server URL or credentials.
-            'mcp': {'enabled': mcp_docs.CONFIG.active, 'name': mcp_docs.CONFIG.display_name}}
+            'mcp': {'enabled': mcp_docs.CONFIG.active, 'name': mcp_docs.CONFIG.display_name,
+                    'servers': [srv.name for srv in mcp_docs.CONFIG.servers] if mcp_docs.CONFIG.active else []}}
 
 
 @app.post('/api/session')
