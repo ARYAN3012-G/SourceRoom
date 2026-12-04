@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101012"><meta name="description" content="A place to think, create, and explore your sources. Multilingual AI conversations with memory.">
 <title>SourceRoom &middot; A little more clarity</title>
-<link rel="stylesheet" href="/static/style.css?v=2"><script defer src="/static/app.js?v=2"></script>
+<link rel="stylesheet" href="/static/style.css?v=3"><script defer src="/static/app.js?v=3"></script>
 </head>
 <body>
 <aside class="sidebar" id="sidebar">
@@ -35,10 +35,12 @@
 <aside id="source-panel" class="source-panel" aria-label="Workspace sources" hidden>
   <div class="panel-heading"><div><div class="eyebrow">YOUR KNOWLEDGE, CONNECTED</div><h2>Sources</h2></div><button id="sources-close" class="icon-button" aria-label="Close sources">&times;</button></div>
   <p class="panel-description">Add context when you need it. Sources are shared across your chats; select which ones to use.</p>
-  <label class="dropzone" id="dropzone" for="files"><span class="upload-symbol">+</span><strong>Add documents or images</strong><span>PDF, TXT, MD, PNG, JPG, WebP &middot; 10 MB each</span></label><input id="files" type="file" multiple accept=".pdf,.txt,.md,.png,.jpg,.jpeg,.webp" class="sr-only">
+  <label class="dropzone" id="dropzone" for="files"><span class="upload-symbol">+</span><strong>Add documents or images</strong><span>PDF, Word, PowerPoint, Excel, CSV, TXT, MD, images &middot; 10 MB each</span></label><input id="files" type="file" multiple accept=".pdf,.docx,.pptx,.xlsx,.csv,.txt,.md,.png,.jpg,.jpeg,.webp" class="sr-only">
   <label class="check"><input type="checkbox" id="visual"> Analyze scanned pages &amp; PDF images</label><p class="tiny">Uses AI requests. Up to 8 visual pages per PDF.</p>
   <form id="url-form" class="url-form"><label for="url">Or add a webpage</label><div class="input-row"><input type="url" id="url" placeholder="https://example.com/article" required><button type="submit" aria-label="Add website">+</button></div></form>
   <div class="source-heading"><span>WORKSPACE SOURCES</span><span id="source-count">0 / 12</span></div><p class="tiny">Check sources to narrow document searches. None checked means all.</p><div id="sources" class="source-list"></div>
 </aside>
+<dialog id="viewer" aria-labelledby="viewer-title"><div class="viewer-head"><h2 id="viewer-title">Source</h2><a id="viewer-open" target="_blank" rel="noopener noreferrer">Open original</a><button type="button" id="viewer-close" class="icon-button" aria-label="Close source viewer">&times;</button></div><img id="viewer-image" alt="" hidden><p id="viewer-meta" class="viewer-meta" hidden></p><p id="viewer-excerpt"></p></dialog>
+<dialog id="access-dialog"><form id="access-form"><h2>Enter access code</h2><p class="tiny">This SourceRoom demo is shared by invitation. Ask the person who sent you the link for the code.</p><label for="access-code">Access code</label><input id="access-code" type="password" autocomplete="off" maxlength="200" required><p id="access-error" class="message-status error-text" hidden></p><div class="dialog-actions"><button type="submit">Continue</button></div></form></dialog>
 <dialog id="rename-dialog"><form id="rename-form"><h2>Rename chat</h2><label for="rename-title">Chat name</label><input id="rename-title" maxlength="100" required><div class="dialog-actions"><button type="button" id="rename-cancel" class="quiet">Cancel</button><button type="submit">Save</button></div></form></dialog>
 </body></html>

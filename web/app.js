@@ -1,140 +1,942 @@
 'use strict';
+
 const $ = id => document.getElementById(id);
-let busy = false, history = [], sourceRows = [], recording = false, recognition;
-let conversations = [], activeChat = null, historyRequest = 0, renameId = null, mcp = {enabled:false, name:''};
+
+let busy = false;
+let history = [];
+let sourceRows = [];
+let recording = false;
+let recognition;
+let conversations = [];
+let activeChat = null;
+let historyRequest = 0;
+let renameId = null;
+let mcp = {enabled: false, name: ''};
 const selected = new Set();
-function rememberChat(id) { try { localStorage.setItem('sourceroom-chat', id); } catch {} }
-function recalledChat() { try { return localStorage.getItem('sourceroom-chat'); } catch { return null; } }
-function sourcePanel(open) { $('source-panel').hidden=!open; $('source-backdrop').hidden=!open; $('sources-toggle').setAttribute('aria-expanded',String(open)); if(open)$('sources-close').focus(); }
-function sidebar(open) { $('sidebar').classList.toggle('open',open);$('sidebar-backdrop').hidden=!open;$('menu-toggle').setAttribute('aria-expanded',String(open)); }
-function modeChanged() { const doc=$('mode').value!=='chat';$('mode-hint').textContent=doc?($('mode').value==='research'?(mcp.enabled?`Deeper research across your sources and ${mcp.name} docs (via MCP).`:'Deeper research across your selected sources.'):'Answers grounded in your selected sources.'):'Just ask. No documents needed.';$('question').placeholder=doc?'Ask about your sources…':'Message SourceRoom…'; }
-function renderChats() {
-  const query=$('chat-search').value.toLocaleLowerCase();$('chat-list').replaceChildren();let lastGroup='';
-  for(const chat of conversations.filter(c=>c.title.toLocaleLowerCase().includes(query))) {
-    const group=new Date(chat.updated*1000).toDateString()===new Date().toDateString()?'Today':'Earlier';
-    if(group!==lastGroup){$('chat-list').append(node('div',group,'chat-group'));lastGroup=group;}
-    const row=node('div',undefined,'chat-row'+(chat.id===activeChat?' active':''));
-    const open=node('button',chat.title,'chat-open');open.title=chat.title;open.disabled=busy;open.setAttribute('aria-current',String(chat.id===activeChat));open.onclick=()=>switchChat(chat.id);
-    const options=node('div',undefined,'chat-options');
-    const rename=node('button','✎');rename.title='Rename chat';rename.setAttribute('aria-label',`Rename ${chat.title}`);rename.disabled=busy;
-    rename.onclick=()=>{renameId=chat.id;$('rename-title').value=chat.title;$('rename-dialog').showModal();$('rename-title').focus();};
-    const remove=node('button','×');remove.title='Delete chat';remove.setAttribute('aria-label',`Delete ${chat.title}`);remove.disabled=busy;
-    remove.onclick=async()=>{if(!confirm(`Delete "${chat.title}" and its messages?`))return;try{await api(`/api/conversations/${chat.id}`,{method:'DELETE'});await loadChats();if(activeChat===chat.id){if(conversations.length)await switchChat(conversations[0].id);else await newChat();}}catch(e){notice(e.message,true);}};
-    options.append(rename,remove);row.append(open,options);$('chat-list').append(row);
-  }
-  if(!$('chat-list').children.length)$('chat-list').append(node('p',query?'No matching chats.':'Your conversations will appear here.','no-chats'));
+
+// ---------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------
+
+function rememberChat(id) {
+  try { localStorage.setItem('sourceroom-chat', id); } catch {}
 }
-async function loadChats(){conversations=await(await api('/api/conversations')).json();renderChats();$('chat-title').textContent=conversations.find(c=>c.id===activeChat)?.title||'New chat';}
-async function switchChat(id){if(busy)return;activeChat=id;rememberChat(id);selected.clear();$('question').value='';$('mode').value='chat';modeChanged();notice('');sidebar(false);renderChats();$('chat-title').textContent=conversations.find(c=>c.id===id)?.title||'New chat';await loadHistory();await loadSources();}
-async function newChat(){if(busy)return;try{const chat=await(await api('/api/conversations',{method:'POST'})).json();await loadChats();await switchChat(chat.id);$('question').focus();}catch(e){notice(e.message,true);}}
-function notice(text, error=false) { $('notice').textContent=text; $('notice').className='notice'+(error?' error':''); $('notice').hidden=!text; }
-async function api(path, options={}) {
+
+function recalledChat() {
+  try { return localStorage.getItem('sourceroom-chat'); } catch { return null; }
+}
+
+function node(tag, text, className) {
+  const n = document.createElement(tag);
+  if (text !== undefined) n.textContent = text;
+  if (className) n.className = className;
+  return n;
+}
+
+function notice(text, error = false) {
+  $('notice').textContent = text;
+  $('notice').className = 'notice' + (error ? ' error' : '');
+  $('notice').hidden = !text;
+}
+
+async function api(path, options = {}) {
   const response = await fetch(path, options);
   if (!response.ok) {
     let message = await response.text();
-    try { const parsed=JSON.parse(message); message=typeof parsed.detail==='string'?parsed.detail:'The request was invalid.'; } catch {}
+    try {
+      const parsed = JSON.parse(message);
+      message = typeof parsed.detail === 'string' ? parsed.detail : 'The request was invalid.';
+    } catch {}
     throw new Error(message || `Request failed (${response.status}).`);
   }
   return response;
 }
-function node(tag, text, className) { const n=document.createElement(tag); if(text!==undefined)n.textContent=text; if(className)n.className=className; return n; }
-function scrollChat() { $('conversation').scrollTop=$('conversation').scrollHeight; }
-function message(role, text='') {
-  $('welcome').hidden=true;
-  const box=node('article',undefined,`message ${role}`);
-  if(role==='assistant') box.append(node('div','SOURCEROOM','message-label'));
-  const body=node('div',text,'message-body'); body.dir='auto'; box.append(body);
-  $('messages').append(box); scrollChat(); return {box,body};
+
+function scrollChat() {
+  $('conversation').scrollTop = $('conversation').scrollHeight;
 }
+
+// Only same-origin API paths and http(s) links are ever used as link targets.
+function safeUrl(url) {
+  return typeof url === 'string' && (url.startsWith('/api/sources/') || /^https?:\/\//i.test(url)) ? url : '';
+}
+
+function unitLabel(s) {
+  if (s.page === null || s.page === undefined) return '';
+  if (s.kind === 'pdf' || s.kind === 'docx') return ` · page ${s.page}`;
+  if (s.kind === 'pptx') return ` · slide ${s.page}`;
+  if (s.kind === 'sheet') return ` · sheet ${s.page}`;
+  return '';
+}
+
+// ---------------------------------------------------------------------------
+// Safe Markdown rendering: every element is created with createElement and
+// every piece of text is set with textContent, so model output can never
+// inject HTML or scripts. Citations [S1] become buttons.
+// ---------------------------------------------------------------------------
+
+// Emphasis markers must sit at word edges, so snake_case names and "2*3*4" stay literal.
+const INLINE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*|(?<!\w)__[^_\n]+__(?!\w))|(\[S\d+\]|\[unverified citation\])|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])|((?<![\w*])\*[^*\s][^*\n]*\*(?![\w*])|(?<!\w)_[^_\s][^_\n]*_(?!\w))/g;
+
+function renderInline(text, cite) {
+  const fragment = document.createDocumentFragment();
+  let last = 0;
+  for (const match of text.matchAll(INLINE)) {
+    if (match.index > last) fragment.append(text.slice(last, match.index));
+    const [whole, code, bold, citation, label, href, bare, italic] = match;
+    if (code) {
+      fragment.append(node('code', code.slice(1, -1)));
+    } else if (bold) {
+      const strong = node('strong');
+      strong.append(renderInline(bold.slice(2, -2), cite));
+      fragment.append(strong);
+    } else if (citation) {
+      fragment.append(citationButton(citation.slice(1, -1), cite));
+    } else if (label) {
+      const a = node('a', label);
+      a.href = href;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      fragment.append(a);
+    } else if (bare) {
+      const a = node('a', bare);
+      a.href = bare;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      fragment.append(a);
+    } else if (italic) {
+      const em = node('em');
+      em.append(renderInline(italic.slice(1, -1), cite));
+      fragment.append(em);
+    } else {
+      fragment.append(whole);
+    }
+    last = match.index + whole.length;
+  }
+  if (last < text.length) fragment.append(text.slice(last));
+  return fragment;
+}
+
+function citationButton(id, cite) {
+  if (id === 'unverified citation') {
+    const chip = node('span', '?', 'cite invalid');
+    chip.title = 'The model produced a citation that does not match any retrieved evidence.';
+    return chip;
+  }
+  const button = node('button', id, 'cite');
+  button.type = 'button';
+  button.title = `Show source ${id}`;
+  button.setAttribute('aria-label', `Show source ${id}`);
+  button.onclick = () => cite(id);
+  return button;
+}
+
+function isTableDivider(line) {
+  return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(line);
+}
+
+function tableCells(line) {
+  return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(cell => cell.trim());
+}
+
+function renderMarkdown(text, cite = () => {}) {
+  const root = document.createDocumentFragment();
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+
+    const fence = line.match(/^\s*```\s*([\w+#.-]*)/);
+    if (fence) {
+      const code = [];
+      i++;
+      while (i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i++]);
+      i++;  // closing fence (or end of a still-streaming answer)
+      const pre = node('pre');
+      if (fence[1]) pre.append(node('span', fence[1], 'code-lang'));
+      pre.append(node('code', code.join('\n')));
+      root.append(pre);
+      continue;
+    }
+
+    const heading = line.match(/^(#{1,6})\s+(.*)$/);
+    if (heading) {
+      const h = node(`h${Math.min(6, heading[1].length + 2)}`);
+      h.append(renderInline(heading[2].replace(/\s#+\s*$/, ''), cite));
+      root.append(h);
+      i++;
+      continue;
+    }
+
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+      root.append(node('hr'));
+      i++;
+      continue;
+    }
+
+    if (line.includes('|') && i + 1 < lines.length && isTableDivider(lines[i + 1])) {
+      const table = node('table');
+      const head = node('tr');
+      for (const cell of tableCells(line)) {
+        const th = node('th');
+        th.append(renderInline(cell, cite));
+        head.append(th);
+      }
+      const thead = node('thead');
+      thead.append(head);
+      table.append(thead);
+      const tbody = node('tbody');
+      i += 2;
+      while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
+        const row = node('tr');
+        for (const cell of tableCells(lines[i])) {
+          const td = node('td');
+          td.append(renderInline(cell, cite));
+          row.append(td);
+        }
+        tbody.append(row);
+        i++;
+      }
+      table.append(tbody);
+      root.append(table);
+      continue;
+    }
+
+    if (/^\s*>/.test(line)) {
+      const quote = [];
+      while (i < lines.length && /^\s*>/.test(lines[i])) quote.push(lines[i++].replace(/^\s*>\s?/, ''));
+      const blockquote = node('blockquote');
+      blockquote.append(renderMarkdown(quote.join('\n'), cite));
+      root.append(blockquote);
+      continue;
+    }
+
+    if (/^\s*([-*+]|\d+[.)])\s+/.test(line)) {
+      i = renderList(lines, i, root, cite);
+      continue;
+    }
+
+    const paragraph = [];
+    while (i < lines.length && lines[i].trim() && !/^\s*(```|#{1,6}\s|>|([-*+]|\d+[.)])\s+)/.test(lines[i]) &&
+           !(lines[i].includes('|') && i + 1 < lines.length && isTableDivider(lines[i + 1]))) {
+      paragraph.push(lines[i++]);
+    }
+    const p = node('p');
+    paragraph.forEach((part, index) => {
+      if (index) p.append(node('br'));
+      p.append(renderInline(part, cite));
+    });
+    root.append(p);
+  }
+  return root;
+}
+
+// Lists, including nested lists indented by two or more spaces.
+function renderList(lines, start, parent, cite) {
+  const indent = lines[start].match(/^\s*/)[0].length;
+  const ordered = /^\s*\d+[.)]\s/.test(lines[start]);
+  const list = node(ordered ? 'ol' : 'ul');
+  if (ordered) list.start = parseInt(lines[start], 10) || 1;
+  let i = start;
+  let item = null;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) {
+      if (i + 1 < lines.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[i + 1])) { i++; continue; }
+      break;
+    }
+    const marker = line.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+    const depth = line.match(/^\s*/)[0].length;
+    if (marker && depth === indent) {
+      item = node('li');
+      item.append(renderInline(marker[3], cite));
+      list.append(item);
+      i++;
+    } else if (marker && depth > indent && item) {
+      i = renderList(lines, i, item, cite);
+    } else if (!marker && depth > indent && item) {
+      item.append(node('br'), renderInline(line.trim(), cite));
+      i++;
+    } else {
+      break;
+    }
+  }
+  parent.append(list);
+  return i;
+}
+
+function renderAnswer(body, text, evidence) {
+  body.classList.add('md');
+  body.replaceChildren(renderMarkdown(text, id => showCitation(body.closest('.message'), id, evidence())));
+}
+
+// ---------------------------------------------------------------------------
+// Citations and the source viewer
+// ---------------------------------------------------------------------------
+
+function showCitation(box, id, evidence) {
+  const source = (evidence || []).find(s => s.citation === id);
+  if (!source) {
+    notice(`${id} is still loading or is not part of this answer's evidence.`, true);
+    return;
+  }
+  openViewer(source);
+  const item = box?.querySelector(`[data-citation="${id}"]`);
+  if (item) {
+    item.closest('details').open = true;
+    item.classList.add('flash');
+    setTimeout(() => item.classList.remove('flash'), 1600);
+  }
+}
+
+function openViewer(source) {
+  $('viewer-title').textContent = `[${source.citation}] ${source.name}${unitLabel(source)}`;
+  const original = safeUrl(source.kind === 'web' || source.kind === 'repository' ? source.url : source.preview);
+  $('viewer-open').hidden = !original;
+  if (original) $('viewer-open').href = original;
+  const image = $('viewer-image');
+  const highlight = safeUrl(source.highlight);
+  image.hidden = !highlight;
+  image.removeAttribute('src');
+  $('viewer-meta').hidden = true;
+  if (highlight) {
+    image.alt = `Page ${source.page} of ${source.name}, with the cited passage highlighted`;
+    image.onerror = () => {
+      image.hidden = true;
+      $('viewer-meta').textContent = 'The page preview is unavailable (the source may have been removed). The cited text is shown below.';
+      $('viewer-meta').hidden = false;
+    };
+    image.src = highlight;
+  } else if (source.kind === 'repository') {
+    $('viewer-meta').textContent = 'External documentation via MCP · untrusted third-party content';
+    $('viewer-meta').hidden = false;
+  }
+  $('viewer-excerpt').textContent = source.excerpt || '';
+  $('viewer').showModal();
+}
+
 function addEvidence(box, sources, title) {
-  if(!sources?.length)return;
-  const detail=node('details',undefined,'evidence'); detail.append(node('summary',`${title} · ${sources.length}`));
-  for(const s of sources) {
-    const item=node('div',undefined,'evidence-item');
-    const a=node('a',`[${s.citation}] ${s.name}${s.kind==='pdf'?` · page ${s.page}`:''}`);
-    const url=s.kind==='web'?s.url:s.preview;
-    // Never render model-generated HTML or javascript URLs.
-    if(url && (url.startsWith('/api/sources/') || /^https?:\/\//i.test(url))) {a.href=url;a.target='_blank';a.rel='noopener noreferrer';}
-    item.append(a);if(s.kind==='repository')item.append(node('p',`External documentation via MCP · untrusted${s.note?' · '+s.note:''}${s.truncated?' · excerpt truncated':''}`,'message-status'));
-    item.append(node('p',s.excerpt));detail.append(item);
+  if (!sources?.length) return;
+  const detail = node('details', undefined, 'evidence');
+  detail.append(node('summary', `${title} · ${sources.length}`));
+  for (const s of sources) {
+    const item = node('div', undefined, 'evidence-item');
+    item.dataset.citation = s.citation;
+    const link = node('a', `[${s.citation}] ${s.name}${unitLabel(s)}`);
+    const url = safeUrl(s.kind === 'web' ? s.url : s.preview);
+    if (url) {
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+    }
+    item.append(link);
+    if (s.kind === 'repository') {
+      item.append(node('p', `External documentation via MCP · untrusted${s.note ? ' · ' + s.note : ''}${s.truncated ? ' · excerpt truncated' : ''}`, 'message-status'));
+    }
+    item.append(node('p', s.excerpt));
+    const actions = node('div', undefined, 'evidence-actions');
+    const view = node('button', s.highlight ? 'Show highlighted page' : 'Show passage');
+    view.type = 'button';
+    view.onclick = () => openViewer(s);
+    actions.append(view);
+    item.append(actions);
+    detail.append(item);
   }
   box.append(detail);
 }
+
 function finishMessage(box, data) {
-  addEvidence(box,data.sources,'Cited sources');
-  addEvidence(box,data.retrieved,'Retrieved evidence');
-  if(data.citation_warning)box.append(node('p',data.citation_warning,'message-status error-text'));
-  if(data.external_notice)box.append(node('p',data.external_notice,'message-status'));
-  const m=data.metrics;
-  if(m)box.append(node('div',`${m.cached?'Cached · ':''}${m.first_token_ms===null?'':`First token ${(m.first_token_ms/1000).toFixed(2)}s · `}Retrieval ${(m.retrieval_ms/1000).toFixed(2)}s · ${m.route}${m.reranked?' · Reranked':''}`,'metrics'));
-  if(m?.warning)box.append(node('p',m.warning,'message-status'));
-  const speak=node('button','Listen','quiet');speak.type='button';speak.addEventListener('click',()=>speakText(data.answer||data.content));box.append(speak);
+  const evidence = data.retrieved || data.sources || [];
+  const body = box.querySelector('.message-body');
+  renderAnswer(body, data.answer || data.content || '', () => evidence);
+  body.classList.toggle('not-found', Boolean(data.not_found));
+  addEvidence(box, data.sources, 'Cited sources');
+  addEvidence(box, data.retrieved, 'Retrieved evidence');
+  if (data.citation_warning) box.append(node('p', data.citation_warning, 'message-status error-text'));
+  if (data.external_notice) box.append(node('p', data.external_notice, 'message-status'));
+  const m = data.metrics;
+  if (m) {
+    const firstToken = m.first_token_ms === null || m.first_token_ms === undefined ? '' : `First token ${(m.first_token_ms / 1000).toFixed(2)}s · `;
+    box.append(node('div', `${m.cached ? 'Cached · ' : ''}${firstToken}Retrieval ${(m.retrieval_ms / 1000).toFixed(2)}s · ${m.route}${m.reranked ? ' · Reranked' : ''}`, 'metrics'));
+  }
+  if (m?.warning) box.append(node('p', m.warning, 'message-status'));
+  const speak = node('button', 'Listen', 'quiet');
+  speak.type = 'button';
+  speak.addEventListener('click', () => speakText(data.answer || data.content));
+  box.append(speak);
 }
-async function loadHistory() {
-  if(!activeChat)return;const version=++historyRequest;
-  const messages=await(await api(`/api/history?conversation_id=${encodeURIComponent(activeChat)}`)).json();if(version!==historyRequest)return;
-  history=messages;$('messages').replaceChildren();$('welcome').hidden=history.length>0;
-  const last=[...history].reverse().find(m=>m.role==='assistant');
-  if(last?.preferences){const p=last.preferences;$('mode').value=p.mode||'chat';$('language').value=p.language==='Auto: match my question'?'':p.language||'';$('rerank').checked=p.rerank!==false;selected.clear();for(const id of p.source_ids||[])selected.add(id);}
-  else if(last?.metrics?.route)$('mode').value=last.metrics.route==='general chat'?'chat':last.metrics.route.includes('planned')?'research':'fast';
+
+// ---------------------------------------------------------------------------
+// Layout: panels, modes, chat list
+// ---------------------------------------------------------------------------
+
+function sourcePanel(open) {
+  $('source-panel').hidden = !open;
+  $('source-backdrop').hidden = !open;
+  $('sources-toggle').setAttribute('aria-expanded', String(open));
+  if (open) $('sources-close').focus();
+}
+
+function sidebar(open) {
+  $('sidebar').classList.toggle('open', open);
+  $('sidebar-backdrop').hidden = !open;
+  $('menu-toggle').setAttribute('aria-expanded', String(open));
+}
+
+function modeChanged() {
+  const mode = $('mode').value;
+  const documents = mode !== 'chat';
+  let hint = 'Just ask. No documents needed.';
+  if (mode === 'fast') hint = 'Answers grounded in your selected sources.';
+  if (mode === 'research') {
+    hint = mcp.enabled ? `Deeper research across your sources and ${mcp.name} docs (via MCP).` : 'Deeper research across your selected sources.';
+  }
+  $('mode-hint').textContent = hint;
+  $('question').placeholder = documents ? 'Ask about your sources…' : 'Message SourceRoom…';
+}
+
+function renderChats() {
+  const query = $('chat-search').value.toLocaleLowerCase();
+  $('chat-list').replaceChildren();
+  let lastGroup = '';
+  for (const chat of conversations.filter(c => c.title.toLocaleLowerCase().includes(query))) {
+    const group = new Date(chat.updated * 1000).toDateString() === new Date().toDateString() ? 'Today' : 'Earlier';
+    if (group !== lastGroup) {
+      $('chat-list').append(node('div', group, 'chat-group'));
+      lastGroup = group;
+    }
+    const row = node('div', undefined, 'chat-row' + (chat.id === activeChat ? ' active' : ''));
+    const open = node('button', chat.title, 'chat-open');
+    open.title = chat.title;
+    open.disabled = busy;
+    open.setAttribute('aria-current', String(chat.id === activeChat));
+    open.onclick = () => switchChat(chat.id);
+
+    const options = node('div', undefined, 'chat-options');
+    const rename = node('button', '✎');
+    rename.title = 'Rename chat';
+    rename.setAttribute('aria-label', `Rename ${chat.title}`);
+    rename.disabled = busy;
+    rename.onclick = () => {
+      renameId = chat.id;
+      $('rename-title').value = chat.title;
+      $('rename-dialog').showModal();
+      $('rename-title').focus();
+    };
+    const remove = node('button', '×');
+    remove.title = 'Delete chat';
+    remove.setAttribute('aria-label', `Delete ${chat.title}`);
+    remove.disabled = busy;
+    remove.onclick = async () => {
+      if (!confirm(`Delete "${chat.title}" and its messages?`)) return;
+      try {
+        await api(`/api/conversations/${chat.id}`, {method: 'DELETE'});
+        await loadChats();
+        if (activeChat === chat.id) {
+          if (conversations.length) await switchChat(conversations[0].id);
+          else await newChat();
+        }
+      } catch (e) {
+        notice(e.message, true);
+      }
+    };
+    options.append(rename, remove);
+    row.append(open, options);
+    $('chat-list').append(row);
+  }
+  if (!$('chat-list').children.length) {
+    $('chat-list').append(node('p', query ? 'No matching chats.' : 'Your conversations will appear here.', 'no-chats'));
+  }
+}
+
+async function loadChats() {
+  conversations = await (await api('/api/conversations')).json();
+  renderChats();
+  $('chat-title').textContent = conversations.find(c => c.id === activeChat)?.title || 'New chat';
+}
+
+async function switchChat(id) {
+  if (busy) return;
+  activeChat = id;
+  rememberChat(id);
+  selected.clear();
+  $('question').value = '';
+  $('mode').value = 'chat';
   modeChanged();
-  for(const m of history) {const {box}=message(m.role,m.content);if(m.role==='assistant')finishMessage(box,m);}
+  notice('');
+  sidebar(false);
+  renderChats();
+  $('chat-title').textContent = conversations.find(c => c.id === id)?.title || 'New chat';
+  await loadHistory();
+  await loadSources();
 }
-async function loadSources() {
-  sourceRows=await (await api('/api/sources')).json();$('source-count').textContent=`${sourceRows.length} / 12`;$('source-total').textContent=sourceRows.length;
-  const liveIds=new Set(sourceRows.map(s=>s.id));for(const id of selected)if(!liveIds.has(id))selected.delete(id);
-  $('sources').replaceChildren();
-  if(!sourceRows.length)$('sources').append(node('p','Your sources will appear here.','empty-sources'));
-  for(const s of sourceRows) {
-    const row=node('div',undefined,'source');const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=selected.has(s.id);checkbox.disabled=s.status!=='ready';checkbox.setAttribute('aria-label',`Include ${s.name}`);checkbox.onchange=()=>checkbox.checked?selected.add(s.id):selected.delete(s.id);
-    const content=node('div');content.append(node('div',s.name,'source-name'));
-    content.append(node('div',s.status==='ready'?`${s.kind.toUpperCase()} · ${s.chunks} passages`:s.status==='error'?s.error:`${s.status}…`,'source-meta'+(s.status==='error'?' source-error':'')));
-    const remove=node('button','×','delete-source');remove.title=`Remove ${s.name}`;remove.setAttribute('aria-label',remove.title);remove.disabled=['queued','processing'].includes(s.status)||busy;
-    remove.onclick=async()=>{try{await api(`/api/sources/${s.id}`,{method:'DELETE'});await loadSources();await loadHistory();}catch(e){notice(e.message,true);}};
-    row.append(checkbox,content,remove);$('sources').append(row);
-  }
-}
-async function uploadFiles(files) {
-  $('mode').value='fast';modeChanged();
-  for(const file of files) {
-    if(file.size>10*1024*1024){notice(`${file.name}: maximum size is 10 MB.`,true);continue;}
-    const data=new FormData();data.append('file',file);data.append('visual',$('visual').checked);
-    try{const result=await (await api('/api/upload',{method:'POST',body:data})).json();notice(result.duplicate?`${file.name} is already in this workspace.`:`Processing ${file.name}. You can keep adding sources.`);}catch(e){notice(e.message,true);}
-  }
-  $('files').value='';await loadSources();
-}
-$('files').onchange=e=>uploadFiles(e.target.files);
-for(const event of ['dragenter','dragover'])$('dropzone').addEventListener(event,e=>{e.preventDefault();$('dropzone').classList.add('dragging');});
-for(const event of ['dragleave','drop'])$('dropzone').addEventListener(event,e=>{e.preventDefault();$('dropzone').classList.remove('dragging');});
-$('dropzone').addEventListener('drop',e=>uploadFiles(e.dataTransfer.files));
-$('url-form').onsubmit=async e=>{e.preventDefault();try{await api('/api/web',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:$('url').value})});notice('Webpage queued for extraction.');$('url').value='';await loadSources();}catch(err){notice(err.message,true);}};
-document.querySelectorAll('[data-prompt]').forEach(button=>button.onclick=()=>{if(button.id==='document-suggestion'){$('mode').value='fast';modeChanged();sourcePanel(true);}$('question').value=button.dataset.prompt;$('question').focus();});
-$('chat-form').onsubmit=async e=>{
-  e.preventDefault();if(busy)return;const question=$('question').value.trim();if(!question)return;
-  if(!activeChat){notice('Please wait for your chat to load.',true);return;}
-  if($('mode').value!=='chat'&&!($('mode').value==='research'&&mcp.enabled)&&!sourceRows.some(s=>s.status==='ready')){notice('Add a source for document questions, or choose Chat to talk normally.',true);sourcePanel(true);return;}
-  busy=true;$('send').disabled=true;notice('');message('user',question);const {box,body}=message('assistant');const status=node('div','Connecting…','message-status');box.append(status);let full='',done=false;
-  $('new-chat').disabled=true;renderChats();
+
+async function newChat() {
+  if (busy) return;
   try {
-    const response=await api('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,conversation_id:activeChat,language:$('language').value.trim()||'Auto: match my question',mode:$('mode').value,rerank:$('rerank').checked,source_ids:[...selected]})});
-    $('question').value='';const reader=response.body.getReader();const decoder=new TextDecoder();let buffer='';
-    function event(line) {if(!line.trim())return;const data=JSON.parse(line);if(data.type==='status')status.textContent=data.text;if(data.type==='token'){full+=data.text;body.textContent=full;status.textContent='Writing…';}if(data.type==='done'){done=true;body.textContent=data.answer;status.remove();finishMessage(box,data);history.push({role:'user',content:question},{role:'assistant',content:data.answer,...data});}if(data.type==='error')throw new Error(data.text);scrollChat();}
-    while(true){const {value,done:ended}=await reader.read();if(ended)break;buffer+=decoder.decode(value,{stream:true});const lines=buffer.split('\n');buffer=lines.pop();for(const line of lines)event(line);}
-    buffer+=decoder.decode();if(buffer.trim())event(buffer);if(!done)throw new Error('Connection ended before the answer completed. Please retry.');
-  }catch(err){status.textContent=err.message+(full?' Partial answer was not saved.':'');status.classList.add('error-text');$('question').value=question;}
-  finally{busy=false;$('send').disabled=false;$('new-chat').disabled=false;await loadChats().catch(()=>{});scrollChat();}
+    const chat = await (await api('/api/conversations', {method: 'POST'})).json();
+    await loadChats();
+    await switchChat(chat.id);
+    $('question').focus();
+  } catch (e) {
+    notice(e.message, true);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Messages and history
+// ---------------------------------------------------------------------------
+
+function message(role, text = '') {
+  $('welcome').hidden = true;
+  const box = node('article', undefined, `message ${role}`);
+  if (role === 'assistant') box.append(node('div', 'SOURCEROOM', 'message-label'));
+  const body = node('div', text, 'message-body');
+  body.dir = 'auto';
+  box.append(body);
+  $('messages').append(box);
+  scrollChat();
+  return {box, body};
+}
+
+async function loadHistory() {
+  if (!activeChat) return;
+  const version = ++historyRequest;
+  const messages = await (await api(`/api/history?conversation_id=${encodeURIComponent(activeChat)}`)).json();
+  if (version !== historyRequest) return;
+  history = messages;
+  $('messages').replaceChildren();
+  $('welcome').hidden = history.length > 0;
+  const last = [...history].reverse().find(m => m.role === 'assistant');
+  if (last?.preferences) {
+    const p = last.preferences;
+    $('mode').value = p.mode || 'chat';
+    $('language').value = p.language === 'Auto: match my question' ? '' : p.language || '';
+    $('rerank').checked = p.rerank !== false;
+    selected.clear();
+    for (const id of p.source_ids || []) selected.add(id);
+  } else if (last?.metrics?.route) {
+    $('mode').value = last.metrics.route === 'general chat' ? 'chat' : last.metrics.route.includes('planned') ? 'research' : 'fast';
+  }
+  modeChanged();
+  for (const m of history) {
+    const {box} = message(m.role, m.content);
+    if (m.role === 'assistant') finishMessage(box, m);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Sources
+// ---------------------------------------------------------------------------
+
+async function loadSources() {
+  sourceRows = await (await api('/api/sources')).json();
+  $('source-count').textContent = `${sourceRows.length} / 12`;
+  $('source-total').textContent = sourceRows.length;
+  const liveIds = new Set(sourceRows.map(s => s.id));
+  for (const id of selected) if (!liveIds.has(id)) selected.delete(id);
+  $('sources').replaceChildren();
+  if (!sourceRows.length) $('sources').append(node('p', 'Your sources will appear here.', 'empty-sources'));
+  for (const s of sourceRows) {
+    const row = node('div', undefined, 'source');
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = selected.has(s.id);
+    checkbox.disabled = s.status !== 'ready';
+    checkbox.setAttribute('aria-label', `Include ${s.name}`);
+    checkbox.onchange = () => (checkbox.checked ? selected.add(s.id) : selected.delete(s.id));
+
+    const content = node('div');
+    content.append(node('div', s.name, 'source-name'));
+    const meta = s.status === 'ready' ? `${s.kind.toUpperCase()} · ${s.chunks} passages` : s.status === 'error' ? s.error : `${s.status}…`;
+    content.append(node('div', meta, 'source-meta' + (s.status === 'error' ? ' source-error' : '')));
+
+    const actions = node('div', undefined, 'source-actions');
+    if (s.status === 'ready') {
+      // A summary is an ordinary Documents question about one source, so it
+      // uses one AI request only when clicked.
+      const summarize = node('button', 'Summarize', 'summarize-source');
+      summarize.type = 'button';
+      summarize.title = `Summarize ${s.name} (uses one AI request)`;
+      summarize.disabled = busy;
+      summarize.onclick = () => summarizeSource(s);
+      actions.append(summarize);
+    }
+    const remove = node('button', '×', 'delete-source');
+    remove.title = `Remove ${s.name}`;
+    remove.setAttribute('aria-label', remove.title);
+    remove.disabled = ['queued', 'processing'].includes(s.status) || busy;
+    remove.onclick = async () => {
+      try {
+        await api(`/api/sources/${s.id}`, {method: 'DELETE'});
+        await loadSources();
+        await loadHistory();
+      } catch (e) {
+        notice(e.message, true);
+      }
+    };
+    actions.append(remove);
+    row.append(checkbox, content, actions);
+    $('sources').append(row);
+  }
+}
+
+function summarizeSource(source) {
+  if (busy) return;
+  selected.clear();
+  selected.add(source.id);
+  $('mode').value = 'fast';
+  modeChanged();
+  $('question').value = `Summarize "${source.name}": the main points, key facts and figures, and anything that needs attention.`;
+  sourcePanel(false);
+  loadSources().catch(() => {});
+  $('chat-form').requestSubmit();
+}
+
+async function uploadFiles(files) {
+  $('mode').value = 'fast';
+  modeChanged();
+  for (const file of files) {
+    if (file.size > 10 * 1024 * 1024) {
+      notice(`${file.name}: maximum size is 10 MB.`, true);
+      continue;
+    }
+    const data = new FormData();
+    data.append('file', file);
+    data.append('visual', $('visual').checked);
+    try {
+      const result = await (await api('/api/upload', {method: 'POST', body: data})).json();
+      notice(result.duplicate ? `${file.name} is already in this workspace.` : `Processing ${file.name}. You can keep adding sources.`);
+    } catch (e) {
+      notice(e.message, true);
+    }
+  }
+  $('files').value = '';
+  await loadSources();
+}
+
+// ---------------------------------------------------------------------------
+// Asking a question (NDJSON stream)
+// ---------------------------------------------------------------------------
+
+async function ask(event) {
+  event.preventDefault();
+  if (busy) return;
+  const question = $('question').value.trim();
+  if (!question) return;
+  if (!activeChat) {
+    notice('Please wait for your chat to load.', true);
+    return;
+  }
+  const mode = $('mode').value;
+  if (mode !== 'chat' && !(mode === 'research' && mcp.enabled) && !sourceRows.some(s => s.status === 'ready')) {
+    notice('Add a source for document questions, or choose Chat to talk normally.', true);
+    sourcePanel(true);
+    return;
+  }
+  busy = true;
+  $('send').disabled = true;
+  notice('');
+  message('user', question);
+  const {box, body} = message('assistant');
+  const status = node('div', 'Connecting…', 'message-status');
+  box.append(status);
+  let full = '';
+  let done = false;
+  let evidence = [];
+  let frame = 0;
+  const draw = () => {
+    frame = 0;
+    renderAnswer(body, full, () => evidence);
+  };
+  $('new-chat').disabled = true;
+  renderChats();
+  try {
+    const response = await api('/api/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        question,
+        conversation_id: activeChat,
+        language: $('language').value.trim() || 'Auto: match my question',
+        mode,
+        rerank: $('rerank').checked,
+        source_ids: [...selected],
+      }),
+    });
+    $('question').value = '';
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    const handle = line => {
+      if (!line.trim()) return;
+      const data = JSON.parse(line);
+      if (data.type === 'status') status.textContent = data.text;
+      if (data.type === 'evidence') evidence = data.sources || [];
+      if (data.type === 'token') {
+        full += data.text;
+        status.textContent = 'Writing…';
+        // Re-render at most once per animation frame while tokens stream in.
+        if (!frame) frame = requestAnimationFrame(draw);
+      }
+      if (data.type === 'done') {
+        done = true;
+        if (frame) cancelAnimationFrame(frame);
+        status.remove();
+        finishMessage(box, data);
+        history.push({role: 'user', content: question}, {role: 'assistant', content: data.answer, ...data});
+      }
+      if (data.type === 'error') throw new Error(data.text);
+      scrollChat();
+    };
+    while (true) {
+      const {value, done: ended} = await reader.read();
+      if (ended) break;
+      buffer += decoder.decode(value, {stream: true});
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const line of lines) handle(line);
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) handle(buffer);
+    if (!done) throw new Error('Connection ended before the answer completed. Please retry.');
+  } catch (err) {
+    status.textContent = err.message + (full ? ' Partial answer was not saved.' : '');
+    status.classList.add('error-text');
+    $('question').value = question;
+  } finally {
+    busy = false;
+    $('send').disabled = false;
+    $('new-chat').disabled = false;
+    await loadChats().catch(() => {});
+    scrollChat();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Voice
+// ---------------------------------------------------------------------------
+
+function speakText(text) {
+  if (!('speechSynthesis' in window)) {
+    notice('This browser does not support text-to-speech.', true);
+    return;
+  }
+  speechSynthesis.cancel();
+  const lang = $('voice-language').value.trim() || 'en-US';
+  const voices = speechSynthesis.getVoices();
+  const voice = voices.find(v => v.lang.toLowerCase() === lang.toLowerCase()) || voices.find(v => v.lang.split('-')[0] === lang.split('-')[0]);
+  if (!voice) {
+    notice(`No installed voice found for ${lang}. Choose a supported voice language.`, true);
+    return;
+  }
+  // Read the words, not the Markdown symbols or citation IDs.
+  const spoken = text.replace(/\[S\d+\]/g, '').replace(/```[\s\S]*?```/g, ' code block ').replace(/[#*_`>|]/g, '');
+  const utterance = new SpeechSynthesisUtterance(spoken);
+  utterance.lang = lang;
+  utterance.voice = voice;
+  speechSynthesis.speak(utterance);
+  notice('Playing answer. Click Listen again to restart.');
+}
+
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+function dictate() {
+  if (!Recognition) {
+    notice('Browser dictation is unavailable. Type your question or upload audio if server transcription is enabled.', true);
+    return;
+  }
+  if (recording) {
+    recognition.stop();
+    return;
+  }
+  recognition = new Recognition();
+  recognition.lang = $('voice-language').value || 'en-US';
+  recognition.interimResults = false;
+  recognition.onresult = e => {
+    $('question').value += ($('question').value ? ' ' : '') + e.results[0][0].transcript;
+  };
+  recognition.onerror = e => notice(`Dictation: ${e.error}. Check microphone permissions and language support.`, true);
+  recognition.onend = () => {
+    recording = false;
+    $('mic').textContent = '◉ Dictate';
+  };
+  recognition.start();
+  recording = true;
+  $('mic').textContent = '■ Stop';
+  notice('Listening. Browser dictation may send audio to your browser’s speech provider.');
+}
+
+async function transcribe(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const form = new FormData();
+  form.append('file', file);
+  form.append('language', $('voice-language').value.split('-')[0] || 'auto');
+  notice('Transcribing audio…');
+  try {
+    const result = await (await api('/api/transcribe', {method: 'POST', body: form})).json();
+    $('question').value = result.text;
+    notice(`Transcribed ${result.language} audio.`);
+  } catch (err) {
+    notice(err.message, true);
+  } finally {
+    $('audio').value = '';
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Wiring
+// ---------------------------------------------------------------------------
+
+$('files').onchange = e => uploadFiles(e.target.files);
+for (const name of ['dragenter', 'dragover']) {
+  $('dropzone').addEventListener(name, e => { e.preventDefault(); $('dropzone').classList.add('dragging'); });
+}
+for (const name of ['dragleave', 'drop']) {
+  $('dropzone').addEventListener(name, e => { e.preventDefault(); $('dropzone').classList.remove('dragging'); });
+}
+$('dropzone').addEventListener('drop', e => uploadFiles(e.dataTransfer.files));
+
+$('url-form').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await api('/api/web', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({url: $('url').value})});
+    notice('Webpage queued for extraction.');
+    $('url').value = '';
+    await loadSources();
+  } catch (err) {
+    notice(err.message, true);
+  }
 };
-$('question').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('chat-form').requestSubmit();}});
-$('clear').onclick=async()=>{if(busy||!activeChat)return;try{await api(`/api/history?conversation_id=${encodeURIComponent(activeChat)}`,{method:'DELETE'});await loadHistory();notice('This chat was cleared. Your other chats are unchanged.');}catch(e){notice(e.message,true);}};
-$('export').onclick=()=>{const blob=new Blob([JSON.stringify(history,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='sourceroom-chat.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-function speakText(text){if(!('speechSynthesis'in window)){notice('This browser does not support text-to-speech.',true);return;}speechSynthesis.cancel();const lang=$('voice-language').value.trim()||'en-US';const voices=speechSynthesis.getVoices();const voice=voices.find(v=>v.lang.toLowerCase()===lang.toLowerCase())||voices.find(v=>v.lang.split('-')[0]===lang.split('-')[0]);if(!voice){notice(`No installed voice found for ${lang}. Choose a supported voice language.`,true);return;}const utterance=new SpeechSynthesisUtterance(text.replace(/\[S\d+\]/g,''));utterance.lang=lang;utterance.voice=voice;speechSynthesis.speak(utterance);notice('Playing answer. Click Listen again to restart.');}
-const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-$('mic').onclick=()=>{if(!Recognition){notice('Browser dictation is unavailable. Type your question or upload audio if server transcription is enabled.',true);return;}if(recording){recognition.stop();return;}recognition=new Recognition();recognition.lang=$('voice-language').value||'en-US';recognition.interimResults=false;recognition.onresult=e=>{$('question').value+=($('question').value?' ':'')+e.results[0][0].transcript;};recognition.onerror=e=>notice(`Dictation: ${e.error}. Check microphone permissions and language support.`,true);recognition.onend=()=>{recording=false;$('mic').textContent='◉ Dictate';};recognition.start();recording=true;$('mic').textContent='■ Stop';notice('Listening. Browser dictation may send audio to your browser’s speech provider.');};
-$('audio').onchange=async e=>{const file=e.target.files[0];if(!file)return;const form=new FormData();form.append('file',file);form.append('language',$('voice-language').value.split('-')[0]||'auto');notice('Transcribing audio…');try{const result=await(await api('/api/transcribe',{method:'POST',body:form})).json();$('question').value=result.text;notice(`Transcribed ${result.language} audio.`);}catch(err){notice(err.message,true);}finally{$('audio').value='';}};
-$('new-chat').onclick=newChat;$('chat-search').oninput=renderChats;$('mode').onchange=modeChanged;
-$('sources-toggle').onclick=()=>sourcePanel($('source-panel').hidden);$('attach').onclick=()=>sourcePanel(true);$('sources-close').onclick=()=>sourcePanel(false);$('source-backdrop').onclick=()=>sourcePanel(false);
-$('menu-toggle').onclick=()=>sidebar(!$('sidebar').classList.contains('open'));$('sidebar-backdrop').onclick=()=>sidebar(false);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){sourcePanel(false);sidebar(false);}});
-$('rename-cancel').onclick=()=>$('rename-dialog').close();$('rename-form').onsubmit=async e=>{e.preventDefault();try{await api(`/api/conversations/${renameId}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:$('rename-title').value.trim()})});$('rename-dialog').close();await loadChats();}catch(err){notice(err.message,true);}};
-async function start(){try{await api('/api/session',{method:'POST'});const health=await(await api('/api/health')).json();document.querySelector('.audio-upload').hidden=!health.server_stt;if(health.mcp)mcp=health.mcp;$('connection').textContent=health.configured?'Ready to chat':'AI setup needed';if(!health.configured)notice('Add a Gemini API key on the server or configure a local Ollama model.');await loadChats();const saved=recalledChat();if(conversations.length)await switchChat(conversations.some(c=>c.id===saved)?saved:conversations[0].id);else await newChat();setInterval(()=>{if(!document.hidden)loadSources().catch(()=>{});},4000);}catch(e){notice(e.message,true);$('connection').textContent='Disconnected';}}
+
+document.querySelectorAll('[data-prompt]').forEach(button => {
+  button.onclick = () => {
+    if (button.id === 'document-suggestion') {
+      $('mode').value = 'fast';
+      modeChanged();
+      sourcePanel(true);
+    }
+    $('question').value = button.dataset.prompt;
+    $('question').focus();
+  };
+});
+
+$('chat-form').onsubmit = ask;
+$('question').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    $('chat-form').requestSubmit();
+  }
+});
+
+$('clear').onclick = async () => {
+  if (busy || !activeChat) return;
+  try {
+    await api(`/api/history?conversation_id=${encodeURIComponent(activeChat)}`, {method: 'DELETE'});
+    await loadHistory();
+    notice('This chat was cleared. Your other chats are unchanged.');
+  } catch (e) {
+    notice(e.message, true);
+  }
+};
+
+$('export').onclick = () => {
+  const blob = new Blob([JSON.stringify(history, null, 2)], {type: 'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'sourceroom-chat.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+$('mic').onclick = dictate;
+$('audio').onchange = transcribe;
+$('new-chat').onclick = newChat;
+$('chat-search').oninput = renderChats;
+$('mode').onchange = modeChanged;
+$('sources-toggle').onclick = () => sourcePanel($('source-panel').hidden);
+$('attach').onclick = () => sourcePanel(true);
+$('sources-close').onclick = () => sourcePanel(false);
+$('source-backdrop').onclick = () => sourcePanel(false);
+$('menu-toggle').onclick = () => sidebar(!$('sidebar').classList.contains('open'));
+$('sidebar-backdrop').onclick = () => sidebar(false);
+$('viewer-close').onclick = () => $('viewer').close();
+$('viewer').addEventListener('click', e => { if (e.target === $('viewer')) $('viewer').close(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    sourcePanel(false);
+    sidebar(false);
+  }
+});
+
+$('rename-cancel').onclick = () => $('rename-dialog').close();
+$('rename-form').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await api(`/api/conversations/${renameId}`, {
+      method: 'PATCH',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({title: $('rename-title').value.trim()}),
+    });
+    $('rename-dialog').close();
+    await loadChats();
+  } catch (err) {
+    notice(err.message, true);
+  }
+};
+
+// Starts (or resumes) the anonymous workspace. When the server sets an access
+// code, a new visitor is asked for it once; the session cookie remembers them.
+async function openSession(health) {
+  try {
+    await api('/api/session', {method: 'POST'});
+    return;
+  } catch (e) {
+    if (!health.access_code_required) throw e;
+  }
+  await new Promise(resolve => {
+    const dialog = $('access-dialog');
+    dialog.addEventListener('cancel', e => e.preventDefault());
+    $('access-form').onsubmit = async e => {
+      e.preventDefault();
+      try {
+        await api('/api/session', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({access_code: $('access-code').value}),
+        });
+        dialog.close();
+        resolve();
+      } catch (err) {
+        $('access-error').textContent = err.message;
+        $('access-error').hidden = false;
+      }
+    };
+    dialog.showModal();
+    $('access-code').focus();
+  });
+}
+
+async function start() {
+  try {
+    const health = await (await api('/api/health')).json();
+    await openSession(health);
+    document.querySelector('.audio-upload').hidden = !health.server_stt;
+    if (health.mcp) mcp = health.mcp;
+    $('connection').textContent = health.configured ? 'Ready to chat' : 'AI setup needed';
+    if (!health.configured) notice('Add a Gemini API key on the server or configure a local Ollama model.');
+    await loadChats();
+    const saved = recalledChat();
+    if (conversations.length) await switchChat(conversations.some(c => c.id === saved) ? saved : conversations[0].id);
+    else await newChat();
+    setInterval(() => { if (!document.hidden) loadSources().catch(() => {}); }, 4000);
+  } catch (e) {
+    notice(e.message, true);
+    $('connection').textContent = 'Disconnected';
+  }
+}
+
 start();
