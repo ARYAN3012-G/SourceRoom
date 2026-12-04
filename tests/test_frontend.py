@@ -36,4 +36,6 @@ def test_upload_accept_list_matches_server_file_types():
     from src.main import FILE_TYPES
     page = Path('web/index.html').read_text(encoding='utf-8')
     accepted = set(re.search(r'id="files"[^>]*accept="([^"]+)"', page).group(1).split(','))
-    assert accepted == set(FILE_TYPES)
+    # Images stay supported by the API, but the upload menu offers documents only.
+    images = {s for s, (kind, _) in FILE_TYPES.items() if kind == 'image'}
+    assert accepted == set(FILE_TYPES) - images

@@ -103,12 +103,19 @@ def test_zip_bombs_and_broken_files_are_refused(tmp_path, monkeypatch):
 
 # --- API: uploads, highlights, isolation -------------------------------------------
 
+def run_now(sid, source, path=None, url='', visual=False):
+    """Process an upload inline; like the real queue, free the processing slot."""
+    try:
+        ingestion.ingest(main.store, sid, source, path, url, visual)
+    finally:
+        main.work_slots.release()
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(main, 'store', Store(tmp_path))
     monkeypatch.setattr(ingestion, 'embed', fake_embed)
-    monkeypatch.setattr(main, 'enqueue', lambda sid, source, path=None, url='', visual=False:
-                        ingestion.ingest(main.store, sid, source, path, url, visual))
+    monkeypatch.setattr(main, 'enqueue', run_now)
     main.rates.clear()
     client = TestClient(main.app)
     assert client.post('/api/session').status_code == 200

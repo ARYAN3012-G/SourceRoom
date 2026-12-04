@@ -1,6 +1,6 @@
 # SourceRoom — Multilingual RAG Workspace
 
-Chat normally without uploading anything, or switch to Documents and Research for grounded answers from PDFs, Word, PowerPoint, Excel/CSV, text, websites and images. The black gradient interface includes separate saved conversations, new-chat, rename, search, delete and resume controls. This replaces the generated Streamlit app with a maintainable FastAPI application. The notebook now launches this same implementation.
+Chat normally, and add PDFs, Word, PowerPoint, Excel/CSV, HTML, EPUB, text or websites to any chat at any time: answers use your files with page citations when they are relevant, and general knowledge when they are not. The black gradient interface includes separate saved conversations, new-chat, rename, search, delete and resume controls. This replaces the generated Streamlit app with a maintainable FastAPI application. The notebook now launches this same implementation.
 
 ## Run locally on Windows
 
@@ -40,17 +40,26 @@ Stop any earlier server using port 8000 first. The launcher uses GPU retrieval, 
 
 No paid service is enabled by this project. Hosted Gemini availability depends on your account's quota and billing configuration; use a key/project without paid billing for a strict zero-spend demo. A persistent daily server request ceiling defaults to 200 model calls. Public visitors can exhaust that quota. This is a bounded demo, not a production availability or abuse-prevention guarantee.
 
-## Conversation modes
+## One chat for everything
 
-- **Chat** is the default: general conversation, writing, coding, and questions without uploaded sources.
-- **Documents** retrieves only from your workspace sources and provides citations.
-- **Research** plans a bounded multi-query search over those sources and, when an administrator enables it, also searches one documentation repository over MCP (see below).
+There are no modes to switch. For each message SourceRoom checks the chat's files (hybrid search, then the cross-encoder):
+
+- **No files in the chat, or nothing relevant** (every passage below the calibrated relevance cutoff): a normal answer. The model is told which files exist, so it can say a file doesn't mention something.
+- **Relevant passages:** the hybrid prompt answers from them with `[S1]` citations, and anything the files don't cover is answered from general knowledge and labelled as such. "What is AIML, and does my resume mention it?" gets both.
+
+**Files belong to the chat they were added in** (the + button: upload a document, add a link, or manage the chat's files). Threads use their parent chat's files. Adding the same file to another chat reuses it without processing it again. Removing a file from a chat deletes it once no chat uses it, and deleting a chat deletes the files only it used. Files uploaded before this change are not tied to a chat and stay available in every chat.
+
+**Markdown conversion.** Office files, CSV, HTML and EPUB are converted with Microsoft [MarkItDown](https://github.com/microsoft/markitdown) (one page per slide or sheet). PDFs are converted per page with `pymupdf4llm`, so page citations and highlights keep working. Large tables are split into row groups that repeat the header row. The zip-bomb limits run before any converter, and the built-in extractors are the fallback.
+
+The API still accepts `mode: "chat" | "fast" | "research"` (Research = planned multi-query search plus optional MCP documentation search) for scripts and tests. The app sends `auto`.
 
 **Threads.** To discuss one point without derailing a chat, open a thread. Use **Reply in thread** under any message, or select text inside a message and click **Discuss in thread**. A side panel opens with its own history and composer. The model sees the quoted point and the parent chat up to that message as context, and the main chat is untouched. Threads show as reply chips under their message and a 💬 count in the sidebar. They persist with the chat, and clearing or deleting the chat removes them. Threads can't be nested. On narrow screens the panel slides over the chat.
 
-Each conversation has isolated message history, an automatic title and saved response settings. Use New chat or reopen a chat from the sidebar. Existing single-chat history migrates to "Previous conversation". Sources are shared within your browser workspace; selected sources are remembered with each successful chat response. Renaming, searching, deleting, clearing, and exporting chats are supported. History still follows the seven-day anonymous-session retention; it is not an account-based, cross-device service. A new temporary tunnel hostname has a different browser cookie scope, so previous-domain sessions do not automatically transfer.
+Each conversation has isolated message history, an automatic title and saved response settings. Use New chat or reopen a chat from the sidebar. Existing single-chat history migrates to "Previous conversation". Each chat keeps its own files; ticked files are remembered with each successful chat response. Renaming, searching, deleting, clearing, and exporting chats are supported. History still follows the seven-day anonymous-session retention; it is not an account-based, cross-device service. A new temporary tunnel hostname has a different browser cookie scope, so previous-domain sessions do not automatically transfer.
 
 ## Optional: repository documentation search in Research mode (MCP)
+
+*The app no longer shows a Research option; this applies to API requests with `mode: "research"`.*
 
 Research mode can also search one documentation repository through the [Model Context Protocol](https://modelcontextprotocol.io). It is **disabled by default**. Chat and Documents modes never contact the MCP server.
 

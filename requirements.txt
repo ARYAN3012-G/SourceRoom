@@ -5,6 +5,10 @@ httpx==0.28.1
 numpy==2.2.6
 sentence-transformers==6.1.0
 PyMuPDF==1.28.2
+# PDF pages -> Markdown (keep in step with PyMuPDF's version).
+pymupdf4llm==1.28.2
+# Office, CSV, HTML and EPUB -> Markdown (Microsoft MarkItDown).
+markitdown[docx,pptx,xlsx]==0.1.10
 google-genai==2.24.0
 python-dotenv>=1.0,<2
 # Pillow 13 fixes CVE-2026-128066/128067 and GHSA-78g4-xqwv-q3g8 but needs Python 3.11+

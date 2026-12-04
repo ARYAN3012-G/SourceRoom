@@ -429,18 +429,13 @@ function sidebar(open) {
   $('menu-toggle').setAttribute('aria-expanded', String(open));
 }
 
-function modeHint(mode) {
-  if (mode === 'fast') return 'Answers grounded in your selected sources.';
-  if (mode === 'research') {
-    return mcp.enabled ? `Deeper research across your sources and ${mcp.name} docs (via MCP).` : 'Deeper research across your selected sources.';
-  }
-  return 'Just ask. No documents needed.';
-}
-
-function modeChanged() {
-  const mode = $('mode').value;
-  $('mode-hint').textContent = modeHint(mode);
-  $('question').placeholder = mode !== 'chat' ? 'Ask about your sources…' : 'Message SourceRoom…';
+// One chat for everything: files added to a chat are used whenever they're relevant.
+function updateHint() {
+  const ready = sourceRows.filter(s => s.status === 'ready').length;
+  const pending = sourceRows.some(s => ['queued', 'processing'].includes(s.status));
+  $('mode-hint').textContent = pending ? 'Reading your file… You can keep chatting meanwhile.'
+    : ready ? `Ask anything. ${ready} file${ready === 1 ? '' : 's'} in this chat ${ready === 1 ? 'is' : 'are'} used when relevant.`
+    : 'Ask anything. Add files with + and SourceRoom uses them when they’re relevant.';
 }
 
 function setBusy(value) {
@@ -522,8 +517,6 @@ async function switchChat(id) {
   rememberChat(id);
   selected.clear();
   $('question').value = '';
-  $('mode').value = 'chat';
-  modeChanged();
   notice('');
   sidebar(false);
   renderChats();
@@ -554,14 +547,12 @@ const mainView = {
   scroller: $('conversation'),
   conversation: () => activeChat,
   input: $('question'),
-  mode: $('mode'),
 };
 const threadView = {
   container: $('thread-messages'),
   scroller: $('thread-messages'),
   conversation: () => thread.id,
   input: $('thread-question'),
-  mode: $('thread-mode'),
 };
 const thread = {id: null, parent: null, anchor: null, history: []};
 let threadsByAnchor = new Map();
@@ -610,15 +601,11 @@ async function loadHistory() {
   const last = [...history].reverse().find(m => m.role === 'assistant');
   if (last?.preferences) {
     const p = last.preferences;
-    $('mode').value = p.mode || 'chat';
     $('language').value = p.language === 'Auto: match my question' ? '' : p.language || '';
     $('rerank').checked = p.rerank !== false;
     selected.clear();
     for (const id of p.source_ids || []) selected.add(id);
-  } else if (last?.metrics?.route) {
-    $('mode').value = last.metrics.route === 'general chat' ? 'chat' : last.metrics.route.includes('planned') ? 'research' : 'fast';
   }
-  modeChanged();
   for (const m of history) {
     if (m.role === 'user') userMessage(m.content, mainView, m.id);
     else finishMessage(message('assistant', m.content, mainView, m.id).box, m, mainView);
@@ -695,7 +682,6 @@ async function openThread(t) {
   if (t.quote) $('thread-focus').textContent = t.quote;
   else $('thread-focus').replaceChildren(renderMarkdown(anchor?.content || '', () => {}));
   $('thread-focus').classList.toggle('md', !t.quote);
-  $('thread-mode').value = $('mode').value;
   document.body.classList.add('thread-open');
   $('thread-panel').hidden = false;
   for (const box of $('messages').querySelectorAll('.message.thread-anchor')) box.classList.remove('thread-anchor');
@@ -760,13 +746,15 @@ function updateSelectionButton() {
 // ---------------------------------------------------------------------------
 
 async function loadSources() {
-  sourceRows = await (await api('/api/sources')).json();
-  $('source-count').textContent = `${sourceRows.length} / 12`;
+  if (!activeChat) return;
+  sourceRows = await (await api(`/api/sources?conversation_id=${encodeURIComponent(activeChat)}`)).json();
+  $('source-count').textContent = String(sourceRows.length);
   $('source-total').textContent = sourceRows.length;
+  updateHint();
   const liveIds = new Set(sourceRows.map(s => s.id));
   for (const id of selected) if (!liveIds.has(id)) selected.delete(id);
   $('sources').replaceChildren();
-  if (!sourceRows.length) $('sources').append(node('p', 'Your sources will appear here.', 'empty-sources'));
+  if (!sourceRows.length) $('sources').append(node('p', 'Files you add to this chat appear here.', 'empty-sources'));
   for (const s of sourceRows) {
     const row = node('div', undefined, 'source');
     const checkbox = document.createElement('input');
@@ -793,12 +781,12 @@ async function loadSources() {
       actions.append(summarize);
     }
     const remove = node('button', '×', 'delete-source');
-    remove.title = `Remove ${s.name}`;
+    remove.title = `Remove ${s.name} from this chat`;
     remove.setAttribute('aria-label', remove.title);
     remove.disabled = ['queued', 'processing'].includes(s.status) || busy;
     remove.onclick = async () => {
       try {
-        await api(`/api/sources/${s.id}`, {method: 'DELETE'});
+        await api(`/api/sources/${s.id}?conversation_id=${encodeURIComponent(activeChat)}`, {method: 'DELETE'});
         await loadSources();
         await loadHistory();
       } catch (e) {
@@ -815,8 +803,6 @@ function summarizeSource(source) {
   if (busy) return;
   selected.clear();
   selected.add(source.id);
-  $('mode').value = 'fast';
-  modeChanged();
   $('question').value = `Summarize "${source.name}": the main points, key facts and figures, and anything that needs attention.`;
   sourcePanel(false);
   loadSources().catch(() => {});
@@ -824,8 +810,7 @@ function summarizeSource(source) {
 }
 
 async function uploadFiles(files) {
-  $('mode').value = 'fast';
-  modeChanged();
+  if (!activeChat) return;
   for (const file of files) {
     if (file.size > 10 * 1024 * 1024) {
       notice(`${file.name}: maximum size is 10 MB.`, true);
@@ -833,10 +818,11 @@ async function uploadFiles(files) {
     }
     const data = new FormData();
     data.append('file', file);
-    data.append('visual', $('visual').checked);
+    data.append('conversation_id', activeChat);
     try {
       const result = await (await api('/api/upload', {method: 'POST', body: data})).json();
-      notice(result.duplicate ? `${file.name} is already in this workspace.` : `Processing ${file.name}. You can keep adding sources.`);
+      notice(result.duplicate ? `${file.name} was uploaded before. It's now available in this chat too.`
+        : `Reading ${file.name}. Keep chatting; it will be used as soon as it's ready.`);
     } catch (e) {
       notice(e.message, true);
     }
@@ -856,12 +842,6 @@ async function ask(view) {
   const conversationId = view.conversation();
   if (!conversationId) {
     notice('Please wait for your chat to load.', true);
-    return;
-  }
-  const mode = view.mode.value;
-  if (mode !== 'chat' && !(mode === 'research' && mcp.enabled) && !sourceRows.some(s => s.status === 'ready')) {
-    notice('Add a source for document questions, or choose Chat to talk normally.', true);
-    sourcePanel(true);
     return;
   }
   setBusy(true);
@@ -887,7 +867,7 @@ async function ask(view) {
         question,
         conversation_id: conversationId,
         language: $('language').value.trim() || 'Auto: match my question',
-        mode,
+        mode: 'auto',
         rerank: $('rerank').checked,
         source_ids: [...selected],
       }),
@@ -1112,8 +1092,8 @@ $('dropzone').addEventListener('drop', e => uploadFiles(e.dataTransfer.files));
 $('url-form').onsubmit = async e => {
   e.preventDefault();
   try {
-    await api('/api/web', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({url: $('url').value})});
-    notice('Webpage queued for extraction.');
+    await api('/api/web', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({url: $('url').value, conversation_id: activeChat})});
+    notice('Reading the web page. It will be used in this chat when it’s ready.');
     $('url').value = '';
     await loadSources();
   } catch (err) {
@@ -1123,11 +1103,7 @@ $('url-form').onsubmit = async e => {
 
 document.querySelectorAll('[data-prompt]').forEach(button => {
   button.onclick = () => {
-    if (button.id === 'document-suggestion') {
-      $('mode').value = 'fast';
-      modeChanged();
-      sourcePanel(true);
-    }
+    if (button.id === 'document-suggestion') sourcePanel(true);
     $('question').value = button.dataset.prompt;
     fitInput($('question'));
     $('question').focus();
@@ -1176,9 +1152,22 @@ $('mic').onclick = dictate;
 $('audio').onchange = transcribe;
 $('new-chat').onclick = newChat;
 $('chat-search').oninput = renderChats;
-$('mode').onchange = modeChanged;
 $('sources-toggle').onclick = () => sourcePanel($('source-panel').hidden);
-$('attach').onclick = () => sourcePanel(true);
+// The + button: upload a document, add a link, or see this chat's files.
+function attachMenu(open) {
+  $('attach-menu').hidden = !open;
+  $('attach').setAttribute('aria-expanded', String(open));
+  if (open) $('attach-file').focus();
+}
+$('attach').onclick = e => {
+  e.stopPropagation();
+  attachMenu($('attach-menu').hidden);
+};
+$('attach-file').onclick = () => { attachMenu(false); $('files').click(); };
+$('attach-link').onclick = () => { attachMenu(false); sourcePanel(true); $('url').focus(); };
+$('attach-manage').onclick = () => { attachMenu(false); sourcePanel(true); };
+document.addEventListener('click', e => { if (!e.target.closest('.attach-wrap')) attachMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('attach-menu').hidden) { attachMenu(false); $('attach').focus(); } });
 $('sources-close').onclick = () => sourcePanel(false);
 $('source-backdrop').onclick = () => sourcePanel(false);
 $('menu-toggle').onclick = () => sidebar(!$('sidebar').classList.contains('open'));

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0c0b10">
-<meta name="description" content="SourceRoom: chat with your PDFs, Word, PowerPoint, Excel files and images. Every answer links to the exact page it came from.">
+<meta name="description" content="SourceRoom: chat with your PDFs, Word, PowerPoint and Excel files. Every answer links to the exact page it came from.">
 <title>SourceRoom · Answers you can check</title>
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/favicon.svg">
@@ -20,7 +20,7 @@
     <a class="logo" href="/"><img src="/static/favicon.svg" alt="">SourceRoom</a>
     <nav class="nav-links" id="nav-links" aria-label="Main">
       <a href="#features">Features</a>
-      <a href="#modes">Modes</a>
+      <a href="#modes">How you chat</a>
       <a href="#how">How it works</a>
       <a href="/terms">Terms</a>
     </nav>
@@ -36,7 +36,7 @@
   <div class="hero container">
     <span class="badge rise"><span class="dot">✳</span>Free · Multilingual · Cited answers</span>
     <h1 class="rise d1">Ask your documents.<br><span class="gradient-text">Get answers you can check.</span></h1>
-    <p class="lead rise d2">Upload PDFs, Word, slides, spreadsheets or images. SourceRoom answers in your language, and every claim links to the exact page it came from.</p>
+    <p class="lead rise d2">Chat about anything, and add PDFs, Word, slides or spreadsheets whenever you need them. SourceRoom answers in your language, and every claim links to the exact page it came from.</p>
     <div class="hero-actions rise d3">
       <a class="btn btn-primary" href="/login" data-primary-link>Get started for free <span aria-hidden="true">→</span></a>
       <a class="btn btn-ghost" href="#how">See how it works</a>
@@ -75,8 +75,8 @@
 
   <div class="marquee" aria-label="Supported formats">
     <div class="marquee-track">
-      <span>PDF</span><span>Word .docx</span><span>PowerPoint .pptx</span><span>Excel .xlsx</span><span>CSV</span><span>Images</span><span>Web pages</span><span>Text &amp; Markdown</span><span>Voice dictation</span><span>Read aloud</span>
-      <span aria-hidden="true">PDF</span><span aria-hidden="true">Word .docx</span><span aria-hidden="true">PowerPoint .pptx</span><span aria-hidden="true">Excel .xlsx</span><span aria-hidden="true">CSV</span><span aria-hidden="true">Images</span><span aria-hidden="true">Web pages</span><span aria-hidden="true">Text &amp; Markdown</span><span aria-hidden="true">Voice dictation</span><span aria-hidden="true">Read aloud</span>
+      <span>PDF</span><span>Word .docx</span><span>PowerPoint .pptx</span><span>Excel .xlsx</span><span>CSV</span><span>HTML &amp; EPUB</span><span>Web pages</span><span>Text &amp; Markdown</span><span>Voice dictation</span><span>Read aloud</span>
+      <span aria-hidden="true">PDF</span><span aria-hidden="true">Word .docx</span><span aria-hidden="true">PowerPoint .pptx</span><span aria-hidden="true">Excel .xlsx</span><span aria-hidden="true">CSV</span><span aria-hidden="true">HTML &amp; EPUB</span><span aria-hidden="true">Web pages</span><span aria-hidden="true">Text &amp; Markdown</span><span aria-hidden="true">Voice dictation</span><span aria-hidden="true">Read aloud</span>
     </div>
   </div>
 
@@ -110,8 +110,8 @@
         </div>
         <div class="card reveal d1">
           <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></div>
-          <h3>Files, images and links</h3>
-          <p>PDFs, Office documents, spreadsheets, photos of notes and web pages, all in one place.</p>
+          <h3>Files and links</h3>
+          <p>PDFs, Office documents, spreadsheets, e-books and web pages, converted to clean Markdown so answers stay accurate.</p>
         </div>
         <div class="card reveal d2">
           <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
@@ -125,28 +125,28 @@
   <section id="modes">
     <div class="container">
       <div class="section-head reveal">
-        <div class="eyebrow">Three modes</div>
-        <h2>Pick how SourceRoom should answer</h2>
-        <p>Switch modes from the menu next to the message box.</p>
+        <div class="eyebrow">One chat for everything</div>
+        <h2>Talk normally. Add files whenever you like.</h2>
+        <p>No modes to switch. SourceRoom works out for each question whether your files can answer it.</p>
       </div>
       <div class="modes">
         <div class="mode reveal">
-          <span class="tag">Chat</span>
-          <h3>Talk freely</h3>
-          <p>A normal AI conversation. Your files are not used, so you can ask about anything.</p>
+          <span class="tag">Just ask</span>
+          <h3>A normal conversation</h3>
+          <p>Ask about anything: ideas, writing, code, explanations. It works like any AI chat.</p>
           <p class="example">"Explain recursion with a simple example."</p>
         </div>
         <div class="mode reveal d1">
-          <span class="tag">Documents</span>
-          <h3>Answers from your files</h3>
-          <p>Answers come only from the files you uploaded, with a page citation for every claim. If the answer isn't in your files, it says so.</p>
+          <span class="tag">Add files with +</span>
+          <h3>Your files join the chat</h3>
+          <p>Drop a PDF, Word, Excel or PowerPoint file into the chat. It's turned into clean Markdown and remembered for the rest of that chat.</p>
           <p class="example">"What does chapter 3 say about inflation?"</p>
         </div>
         <div class="mode reveal d2">
-          <span class="tag">Research</span>
-          <h3>Dig deeper</h3>
-          <p>Like Documents, but it splits your question into several searches and reads more passages before answering. Best for comparisons and long reports.</p>
-          <p class="example">"Compare the risks listed in both reports."</p>
+          <span class="tag">Both at once</span>
+          <h3>Facts from files, plus general knowledge</h3>
+          <p>Facts from your files come with page citations. Anything else is answered from general knowledge and labelled that way.</p>
+          <p class="example">"What is AIML, and does my resume mention it?"</p>
         </div>
       </div>
     </div>

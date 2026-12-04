@@ -5,12 +5,25 @@ MAX_RECTS = 300
 SCALE = 1.6
 
 
+def plain_lines(text):
+    """Passages are stored as Markdown; the PDF page has the plain words."""
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith('|'):
+            if regex.fullmatch(r'[|:\-\s]+', stripped):
+                continue  # table separator row
+            yield from (cell for cell in stripped.strip('|').split('|') if cell.strip())
+            continue
+        stripped = regex.sub(r'^(#{1,6}\s+|[-*+]\s+|\d+[.)]\s+|>\s*)', '', stripped)
+        yield regex.sub(r'(\*\*|__|`|~~|(?<!\w)[*_](?=\S)|(?<=\S)[*_](?!\w))', '', stripped)
+
+
 def phrases(text):
     """Search keys from a stored passage. PyMuPDF text lines map to visual
     lines, so each line is tried first; long lines are split into word runs
     because ligatures or hyphenation can break an exact whole-line match."""
     keys = []
-    for line in text.splitlines():
+    for line in plain_lines(text):
         line = ' '.join(line.split())
         if len(line) < 8:
             continue

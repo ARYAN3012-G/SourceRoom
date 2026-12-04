@@ -1866,3 +1866,69 @@ body.thread-open {
   color: #e2d6ff;
   background: #d4c2ff17;
 }
+
+/* + menu in the composer */
+.attach-wrap {
+  position: relative;
+}
+
+.attach-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+  z-index: 40;
+  width: 280px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid #ffffff1a;
+  background: #1c1b22;
+  box-shadow: 0 18px 50px #00000080;
+  animation: menu-in .16s ease-out;
+}
+
+.attach-menu[hidden] {
+  display: none;
+}
+
+.attach-menu button {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  width: 100%;
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: transparent;
+  color: #e6e3ee;
+  text-align: left;
+}
+
+.attach-menu button:hover,
+.attach-menu button:focus-visible {
+  background: #ffffff0d;
+}
+
+.attach-menu button > span:first-child {
+  flex: none;
+  width: 22px;
+  text-align: center;
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+.attach-menu strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.attach-menu small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: #8f8a9c;
+}
+
+.thread-hint {
+  margin: 0;
+  color: #777782;
+}

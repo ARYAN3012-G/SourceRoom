@@ -77,6 +77,12 @@ class Store:
                     session TEXT NOT NULL UNIQUE, created REAL NOT NULL, last_login REAL NOT NULL,
                     terms_accepted REAL NOT NULL,
                     FOREIGN KEY(session) REFERENCES sessions(id) ON DELETE CASCADE);
+                CREATE TABLE IF NOT EXISTS source_chats (
+                    source TEXT NOT NULL, conversation TEXT NOT NULL,
+                    PRIMARY KEY(source, conversation),
+                    FOREIGN KEY(source) REFERENCES sources(id) ON DELETE CASCADE,
+                    FOREIGN KEY(conversation) REFERENCES conversations(id) ON DELETE CASCADE);
+                CREATE INDEX IF NOT EXISTS source_chats_conversation ON source_chats(conversation);
                 CREATE TABLE IF NOT EXISTS logins (
                     token TEXT PRIMARY KEY, user TEXT NOT NULL, expires REAL NOT NULL,
                     FOREIGN KEY(user) REFERENCES users(id) ON DELETE CASCADE);
@@ -153,24 +159,56 @@ class Store:
             db.execute('INSERT INTO sessions(id, created) VALUES (?,?)', (sid, time.time()))
         return sid
 
-    def sources(self, sid):
+    def sources(self, sid, conversation=None):
+        """All workspace files, or the files a chat can use: those added to it (or to
+        the chat a thread belongs to) plus files not attached to any chat."""
+        query = '''SELECT s.*, COUNT(c.id) AS chunks FROM sources s LEFT JOIN chunks c ON c.source=s.id
+            WHERE s.session=?'''
+        args = [sid]
+        if conversation:
+            query += ''' AND (s.id IN (SELECT source FROM source_chats WHERE conversation=?)
+                OR NOT EXISTS (SELECT 1 FROM source_chats WHERE source=s.id))'''
+            args.append(self.chat_root(sid, conversation))
         with self.connect() as db:
-            return [dict(r) for r in db.execute('''SELECT s.*, COUNT(c.id) AS chunks
-                FROM sources s LEFT JOIN chunks c ON c.source=s.id
-                WHERE s.session=? GROUP BY s.id ORDER BY s.created''', (sid,))]
+            return [dict(r) for r in db.execute(query + ' GROUP BY s.id ORDER BY s.created', args)]
 
-    def add_source(self, sid, name, kind, digest, url='', limit=12):
+    def chat_root(self, sid, cid):
+        """A thread uses its parent chat's files."""
+        record = self.conversation(sid, cid)
+        return (record.get('parent') or cid) if record else cid
+
+    def add_source(self, sid, name, kind, digest, url='', limit=12, conversation=None):
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
             existing = db.execute('SELECT id FROM sources WHERE session=? AND digest=?', (sid, digest)).fetchone()
             if existing:
-                return existing['id'], False
-            if db.execute('SELECT COUNT(*) FROM sources WHERE session=?', (sid,)).fetchone()[0] >= limit:
-                raise ValueError('Document limit reached. Remove a document first.')
-            source = secrets.token_hex(16)
-            db.execute('INSERT INTO sources VALUES (?,?,?,?,?,?,?,?,?)',
-                       (source, sid, name[:200], kind, digest, url, 'queued', '', time.time()))
-            return source, True
+                source, fresh = existing['id'], False
+            else:
+                if db.execute('SELECT COUNT(*) FROM sources WHERE session=?', (sid,)).fetchone()[0] >= limit:
+                    raise ValueError('Document limit reached. Remove a document first.')
+                source, fresh = secrets.token_hex(16), True
+                db.execute('INSERT INTO sources VALUES (?,?,?,?,?,?,?,?,?)',
+                           (source, sid, name[:200], kind, digest, url, 'queued', '', time.time()))
+            if conversation:
+                # The same file added to another chat is reused, not processed again.
+                db.execute('INSERT OR IGNORE INTO source_chats VALUES (?,?)', (source, conversation))
+            return source, fresh
+
+    def detach_source(self, sid, source, conversation):
+        """Remove a file from one chat. True when no chat uses it any more (delete it)."""
+        with self.connect() as db:
+            linked = db.execute('SELECT COUNT(*) FROM source_chats WHERE source=?', (source,)).fetchone()[0]
+            db.execute('DELETE FROM source_chats WHERE source=? AND conversation=?', (source, conversation))
+            left = db.execute('SELECT COUNT(*) FROM source_chats WHERE source=?', (source,)).fetchone()[0]
+        return left == 0 and (linked <= 1)
+
+    def chat_only_sources(self, sid, cid):
+        """Files used only by this chat (deleted together with it)."""
+        with self.connect() as db:
+            return [r[0] for r in db.execute('''SELECT l.source FROM source_chats l JOIN sources s ON s.id=l.source
+                WHERE l.conversation=? AND s.session=?
+                AND NOT EXISTS (SELECT 1 FROM source_chats o WHERE o.source=l.source AND o.conversation<>?)''',
+                (cid, sid, cid))]
 
     def source(self, sid, source):
         with self.connect() as db:

@@ -38,6 +38,7 @@ FILE_TYPES = {
     '.docx': ('docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
     '.pptx': ('pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'),
     '.xlsx': ('sheet', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+    '.html': ('text', 'text/plain'), '.htm': ('text', 'text/plain'), '.epub': ('text', 'application/epub+zip'),
 }
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -113,9 +114,22 @@ def start_session(request: Request, response: Response, payload: SessionInput | 
     return {'ok': True, 'retention_days': settings.session_days, 'user': None}
 
 
+def chat_scope(sid, conversation_id):
+    if conversation_id and not store.conversation(sid, conversation_id):
+        raise HTTPException(404, 'Chat not found.')
+    return store.chat_root(sid, conversation_id) if conversation_id else None
+
+
 @app.get('/api/sources')
-def sources(sid=Depends(session)):
-    return [{k: v for k, v in s.items() if k not in ('session', 'digest')} for s in store.sources(sid)]
+def sources(conversation_id: str | None = None, sid=Depends(session)):
+    scope = chat_scope(sid, conversation_id)
+    return [{k: v for k, v in s.items() if k not in ('session', 'digest')} for s in store.sources(sid, scope)]
+
+
+def drop_source(sid, source):
+    store.delete_source(sid, source)
+    for path in (store.root / 'uploads' / sid).glob(source + '.*'):
+        path.unlink()
 
 
 def enqueue(sid, source, path=None, url='', visual=False):
@@ -129,11 +143,13 @@ def enqueue(sid, source, path=None, url='', visual=False):
 
 
 @app.post('/api/upload', status_code=202)
-async def upload(file: UploadFile = File(...), visual: bool = Form(False), sid=Depends(session)):
+async def upload(file: UploadFile = File(...), visual: bool = Form(False),
+                 conversation_id: str | None = Form(None), sid=Depends(session)):
+    scope = chat_scope(sid, conversation_id)
     name = Path((file.filename or 'upload').replace('\\', '/')).name
     suffix = Path(name).suffix.lower()
     if suffix not in FILE_TYPES:
-        raise HTTPException(400, 'Upload PDF, Word, PowerPoint, Excel, CSV, TXT, Markdown, PNG, JPG, or WebP.')
+        raise HTTPException(400, 'Upload PDF, Word, PowerPoint, Excel, CSV, HTML, EPUB, TXT, Markdown, PNG, JPG, or WebP.')
     data = await file.read(settings.max_upload + 1)
     await file.close()
     if len(data) > settings.max_upload:
@@ -145,7 +161,7 @@ async def upload(file: UploadFile = File(...), visual: bool = Form(False), sid=D
     try:
         digest = hashlib.sha256(data + str(visual).encode() + settings.embedding_model.encode()).hexdigest()
         kind = FILE_TYPES[suffix][0]
-        source, fresh = store.add_source(sid, name, kind, digest, limit=settings.max_sources)
+        source, fresh = store.add_source(sid, name, kind, digest, limit=settings.max_sources, conversation=scope)
         if not fresh:
             work_slots.release()
             return {'id': source, 'duplicate': True}
@@ -162,10 +178,12 @@ async def upload(file: UploadFile = File(...), visual: bool = Form(False), sid=D
 
 class WebInput(BaseModel):
     url: str = Field(min_length=8, max_length=2048)
+    conversation_id: str | None = Field(default=None, max_length=64)
 
 
 @app.post('/api/web', status_code=202)
 def web(payload: WebInput, sid=Depends(session)):
+    scope = chat_scope(sid, payload.conversation_id)
     parsed = urlsplit(payload.url)
     if parsed.scheme not in ('http', 'https') or not parsed.hostname:
         raise HTTPException(400, 'Enter a full http:// or https:// page URL.')
@@ -173,7 +191,8 @@ def web(payload: WebInput, sid=Depends(session)):
         raise HTTPException(503, 'Processing queue is full.')
     try:
         digest = hashlib.sha256((payload.url + settings.embedding_model).encode()).hexdigest()
-        source, fresh = store.add_source(sid, parsed.hostname + parsed.path, 'web', digest, payload.url, settings.max_sources)
+        source, fresh = store.add_source(sid, parsed.hostname + parsed.path, 'web', digest, payload.url,
+                                         settings.max_sources, conversation=scope)
         if fresh:
             enqueue(sid, source, url=payload.url)
         else:
@@ -217,16 +236,17 @@ def source_highlight(source: str, chunk: str, sid=Depends(session)):
 
 
 @app.delete('/api/sources/{source}')
-def remove_source(source: str, sid=Depends(session)):
+def remove_source(source: str, conversation_id: str | None = None, sid=Depends(session)):
+    """With a chat: remove the file from that chat (deleted once no chat uses it)."""
     record = store.source(sid, source)
     if not record:
         raise HTTPException(404, 'Source not found.')
+    scope = chat_scope(sid, conversation_id)
     with state_lock:
         if sid in session_busy or record['status'] in ('queued', 'processing'):
             raise HTTPException(409, 'Wait for processing or the current answer to finish.')
-        store.delete_source(sid, record['id'])
-        for path in (store.root / 'uploads' / sid).glob(record['id'] + '.*'):
-            path.unlink()
+        if scope is None or store.detach_source(sid, record['id'], scope):
+            drop_source(sid, record['id'])
         invalidate(sid)
     return {'ok': True}
 
@@ -306,7 +326,11 @@ def delete_conversation(cid: str, sid=Depends(session)):
             raise HTTPException(409, 'Wait for the current answer to finish.')
         if not store.conversation(sid, cid):
             raise HTTPException(404, 'Chat not found.')
+        # Files added only to this chat go with it.
+        orphans = store.chat_only_sources(sid, cid)
         store.delete_conversation(sid, cid)
+        for source in orphans:
+            drop_source(sid, source)
         invalidate(sid)
     return {'ok': True}
 
@@ -314,7 +338,7 @@ def delete_conversation(cid: str, sid=Depends(session)):
 class ChatInput(BaseModel):
     question: str = Field(min_length=1, max_length=4000)
     language: str = Field(default='Auto: match my question', max_length=80)
-    mode: Literal['chat', 'fast', 'research'] = 'chat'
+    mode: Literal['auto', 'chat', 'fast', 'research'] = 'auto'
     conversation_id: str | None = Field(default=None, max_length=64)
     rerank: bool = True
     source_ids: list[str] = Field(default_factory=list, max_length=12)
@@ -324,16 +348,16 @@ class ChatInput(BaseModel):
 def chat(payload: ChatInput, sid=Depends(session)):
     if not payload.question.strip():
         raise HTTPException(400, 'Enter a question.')
-    ready = {s['id'] for s in store.sources(sid) if s['status'] == 'ready'}
-    if payload.mode != 'chat' and payload.source_ids and not set(payload.source_ids) <= ready:
-        raise HTTPException(400, 'Select processed sources from your workspace.')
-    # Research may run on repository docs alone when the admin enabled MCP.
-    if not ready and (payload.mode == 'fast' or (payload.mode == 'research' and not mcp_docs.CONFIG.active)):
-        raise HTTPException(400, 'Select processed sources from your workspace.')
     if payload.conversation_id and not store.conversation(sid, payload.conversation_id):
         raise HTTPException(404, 'Chat not found.')
     if not payload.conversation_id:
         payload = payload.model_copy(update={'conversation_id': store.default_conversation(sid)})
+    ready = {s['id'] for s in store.sources(sid, payload.conversation_id) if s['status'] == 'ready'}
+    if payload.mode != 'chat' and payload.source_ids and not set(payload.source_ids) <= ready:
+        raise HTTPException(400, 'Select processed sources from this chat.')
+    # Research may run on repository docs alone when the admin enabled MCP.
+    if not ready and (payload.mode == 'fast' or (payload.mode == 'research' and not mcp_docs.CONFIG.active)):
+        raise HTTPException(400, 'Select processed sources from this chat.')
     with state_lock:
         if sid in session_busy:
             raise HTTPException(409, 'An answer is already running in this workspace.')

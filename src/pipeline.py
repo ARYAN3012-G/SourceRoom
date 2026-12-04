@@ -87,6 +87,9 @@ def normalize_citations(text, valid):
     return text, cited, invalid
 
 
+NO_SOURCES = '-none-'
+
+
 def answer(store, sid, request):
     started = time.perf_counter()
     cid = request.conversation_id or store.default_conversation(sid)
@@ -97,8 +100,11 @@ def answer(store, sid, request):
     thread = store.thread_context(sid, cid)
     thread_prompt = {'focus': thread['focus'], 'quoted_excerpt': thread['quoted'],
                      'parent_conversation': thread['parent_conversation']} if thread else None
-    selected = request.source_ids
-    sources = store.sources(sid)
+    # A chat uses the files added to it (a thread uses its parent chat's files).
+    sources = store.sources(sid, cid)
+    ready_ids = [s['id'] for s in sources if s['status'] == 'ready']
+    # Never an empty list: search() treats an empty selection as "everything".
+    selected = [i for i in request.source_ids if i in ready_ids] or ready_ids or [NO_SOURCES]
     fingerprint = [(s['id'], s['digest'], s['status']) for s in sources]
     cache_input = [request.model_dump(), history, fingerprint, settings.embedding_model, settings.gemini_model, settings.provider, mcp_docs.CONFIG.fingerprint()]
     key = (sid, hashlib.sha256(json.dumps(cache_input, sort_keys=True).encode()).hexdigest())
@@ -116,7 +122,7 @@ def answer(store, sid, request):
         ids = store.exchange(sid, request.question, result['answer'], {k: v for k, v in result.items() if k != 'answer'}, cid)
         yield {'type': 'done', **result, 'message_ids': ids}
         return
-    if request.mode == 'chat':
+    def general_chat(route='general chat', files=(), retrieval_ms=0):
         yield {'type': 'status', 'text': 'Thinking…'}
         store.model_call(settings.daily_model_calls)
         chat_payload = {'response_language': request.language, 'conversation':
@@ -124,6 +130,8 @@ def answer(store, sid, request):
                         'message': request.question}
         if thread_prompt:
             chat_payload['thread'] = thread_prompt
+        if files:
+            chat_payload['attached_files'] = list(files)[:12]
         prompt = json.dumps(chat_payload, ensure_ascii=False)
         full, first_ms = '', None
         for text in llm.stream(prompt, system=llm.CHAT_SYSTEM):
@@ -135,17 +143,21 @@ def answer(store, sid, request):
             raise ValueError('The model returned an empty answer. Please retry.')
         result = {'answer': full, 'sources': [], 'retrieved': [], 'citation_warning': '',
                   'preferences': request.model_dump(exclude={'question', 'conversation_id'}),
-                  'metrics': {'retrieval_ms': 0, 'first_token_ms': first_ms,
+                  'metrics': {'retrieval_ms': retrieval_ms, 'first_token_ms': first_ms,
                               'total_ms': round((time.perf_counter()-started)*1000),
-                              'cached': False, 'route': 'general chat', 'reranked': False}}
+                              'cached': False, 'route': route, 'reranked': False}}
         ids = store.exchange(sid, request.question, full, {k: v for k, v in result.items() if k != 'answer'}, cid)
         with CACHE_LOCK:
             CACHE[key] = result
             while len(CACHE) > 64:
                 CACHE.popitem(last=False)
         yield {'type': 'done', **result, 'message_ids': ids}
+
+    auto = request.mode == 'auto'
+    if request.mode == 'chat' or (auto and not ready_ids):
+        yield from general_chat()
         return
-    yield {'type': 'status', 'text': 'Searching your sources…'}
+    yield {'type': 'status', 'text': 'Checking your files…' if auto else 'Searching your sources…'}
     query = request.question
     route = 'hybrid retrieval'
     history_text = '\n'.join(f"{m['role']}: {m['content'][:1800]}" for m in history)
@@ -226,14 +238,19 @@ def answer(store, sid, request):
         if mcp_future:
             raise ValueError((external['notice'] or 'The documentation server found nothing relevant.') + ' No uploaded source evidence was available either.')
         raise ValueError('Select at least one processed source before asking a question.')
-    evidence = evidence_docs(store, sid, rows) + external_docs(external['evidence'], len(rows))
     top = max((r['rerank_score'] for r in rows if 'rerank_score' in r), default=None)
+    threshold = settings.min_relevance
+    if auto and (not rows or (threshold is not None and top is not None and top < threshold)):
+        # Nothing in this chat's files matches: answer as a normal chat.
+        names = [s['name'] for s in sources if s['status'] == 'ready']
+        yield from general_chat('general chat · files checked, none relevant', names, retrieval_ms)
+        return
+    evidence = evidence_docs(store, sid, rows) + external_docs(external['evidence'], len(rows))
     details['top_relevance'] = None if top is None else round(top, 3)
     if mcp_future:
         route += f" + MCP docs ({external['calls']} call{'s' if external['calls'] != 1 else ''}, {external['status']}"
         route += (', cached' if external.get('cached') else '') + ')'
     yield {'type': 'evidence', 'sources': evidence}
-    threshold = settings.min_relevance
     if threshold is not None and top is not None and top < threshold and not external['evidence']:
         # Every reranked passage is below the calibrated relevance cutoff: say so
         # instead of letting the model stretch weak evidence (and spend quota).
@@ -266,7 +283,8 @@ def answer(store, sid, request):
     store.model_call(settings.daily_model_calls)
     full, first_ms = '', None
     # No replay after a partial stream: retrying would duplicate the answer.
-    system = llm.SYSTEM + llm.EXTERNAL_RULES if request.mode == 'research' else llm.SYSTEM
+    system = (llm.HYBRID_SYSTEM if auto else
+              llm.SYSTEM + llm.EXTERNAL_RULES if request.mode == 'research' else llm.SYSTEM)
     for text in llm.stream(prompt, images=images, system=system):
         if first_ms is None:
             first_ms = round((time.perf_counter()-started)*1000)
@@ -276,6 +294,8 @@ def answer(store, sid, request):
         raise ValueError('The model returned an empty answer. Please retry.')
     valid = {s['citation'] for s in evidence}
     full, cited, invalid = normalize_citations(full, valid)
+    if auto and not cited:
+        route += ' · answered from general knowledge'
     result = {'answer': full, 'sources': [s for s in evidence if s['citation'] in cited],
               'preferences': request.model_dump(exclude={'question', 'conversation_id'}),
               'retrieved': evidence,
@@ -285,7 +305,7 @@ def answer(store, sid, request):
                           **({'mcp': {k: external.get(k) for k in ('status', 'calls', 'ms', 'servers', 'cached')}} if mcp_future else {})},
               'external_notice': external['notice'],
               'citation_warning': 'Some generated citation IDs were invalid.' if invalid else
-                  ('No explicit citations were returned; inspect retrieved evidence.' if not cited else '')}
+                  ('No explicit citations were returned; inspect retrieved evidence.' if not cited and not auto else '')}
     ids = store.exchange(sid, request.question, full, {k: v for k, v in result.items() if k != 'answer'}, cid)
     # Never cache a degraded answer: a retry should try the documentation server again.
     if external['status'] not in ('partial', 'timeout', 'unavailable'):
