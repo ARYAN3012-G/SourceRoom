@@ -1,8 +1,19 @@
 import json
+import re
 import secrets
 import sqlite3
 import time
 from pathlib import Path
+
+
+def plain_text(text):
+    """Markdown answer -> one readable line (for thread titles)."""
+    text = re.sub(r'```.*?(```|$)', ' ', text, flags=re.S)
+    text = re.sub(r'\[(?:S\d+|unverified citation)\]', '', text)
+    text = re.sub(r'^\s*\|?\s*:?-{3,}.*$', ' ', text, flags=re.M)
+    text = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', text)
+    text = re.sub(r'[#*_`>|]+', ' ', text)
+    return re.sub(r'\s+([.,;:!?])', r'\1', ' '.join(text.split()))
 
 
 class Store:
@@ -40,10 +51,16 @@ class Store:
             # Preserve existing chat history during the schema upgrade.
             for row in db.execute('SELECT DISTINCT session FROM messages WHERE conversation IS NULL').fetchall():
                 cid = secrets.token_hex(16)
-                db.execute('INSERT INTO conversations VALUES (?,?,?,?,?)',
+                db.execute('INSERT INTO conversations(id,session,title,created,updated) VALUES (?,?,?,?,?)',
                            (cid, row['session'], 'Previous conversation', time.time(), time.time()))
                 db.execute('UPDATE messages SET conversation=? WHERE session=? AND conversation IS NULL', (cid, row['session']))
             db.execute('CREATE INDEX IF NOT EXISTS messages_conversation ON messages(conversation)')
+            # Threads are child conversations anchored to one message of a parent chat.
+            columns = {row['name'] for row in db.execute('PRAGMA table_info(conversations)')}
+            for name, kind in (('parent', 'TEXT'), ('anchor', 'INTEGER'), ('quote', "TEXT NOT NULL DEFAULT ''")):
+                if name not in columns:
+                    db.execute(f'ALTER TABLE conversations ADD COLUMN {name} {kind}')
+            db.execute('CREATE INDEX IF NOT EXISTS conversations_parent ON conversations(parent)')
             db.execute("UPDATE sources SET status='error', error='Processing interrupted. Delete and upload again.' WHERE status IN ('queued','processing')")
 
     def connect(self):
@@ -131,16 +148,64 @@ class Store:
 
     def conversations(self, sid):
         with self.connect() as db:
-            return [dict(r) for r in db.execute('SELECT id,title,created,updated FROM conversations WHERE session=? ORDER BY updated DESC', (sid,))]
+            # The sidebar lists top-level chats only; threads open from their parent.
+            return [dict(r) for r in db.execute('''SELECT c.id, c.title, c.created, c.updated,
+                (SELECT COUNT(*) FROM conversations t WHERE t.parent=c.id) AS threads
+                FROM conversations c WHERE c.session=? AND c.parent IS NULL ORDER BY c.updated DESC''', (sid,))]
 
     def create_conversation(self, sid, title='New chat'):
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
-            if db.execute('SELECT COUNT(*) FROM conversations WHERE session=?', (sid,)).fetchone()[0] >= 100:
+            if db.execute('SELECT COUNT(*) FROM conversations WHERE session=? AND parent IS NULL', (sid,)).fetchone()[0] >= 100:
                 raise ValueError('Chat limit reached. Delete an old chat before creating another.')
             cid = secrets.token_hex(16)
-            db.execute('INSERT INTO conversations VALUES (?,?,?,?,?)', (cid, sid, title[:100], time.time(), time.time()))
+            db.execute('INSERT INTO conversations(id,session,title,created,updated) VALUES (?,?,?,?,?)',
+                       (cid, sid, title[:100], time.time(), time.time()))
         return self.conversation(sid, cid)
+
+    def create_thread(self, sid, parent, message_id, quote=''):
+        """Open a side discussion about one message (or a quoted part of it)."""
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            owner = db.execute('SELECT parent FROM conversations WHERE id=? AND session=?', (parent, sid)).fetchone()
+            if not owner:
+                raise LookupError('Chat not found.')
+            if owner['parent']:
+                raise ValueError('Threads cannot be nested. Reply in this thread instead.')
+            message = db.execute('SELECT content FROM messages WHERE id=? AND session=? AND conversation=?',
+                                 (message_id, sid, parent)).fetchone()
+            if not message:
+                raise LookupError('Message not found in this chat.')
+            if db.execute('SELECT COUNT(*) FROM conversations WHERE parent=?', (parent,)).fetchone()[0] >= 50:
+                raise ValueError('Thread limit reached for this chat.')
+            quote = ' '.join((quote or '').split())[:1000]
+            focus = quote or plain_text(message['content'])
+            title = 'Thread · ' + (focus[:60] + ('…' if len(focus) > 60 else ''))
+            cid = secrets.token_hex(16)
+            db.execute('INSERT INTO conversations(id,session,title,created,updated,parent,anchor,quote) VALUES (?,?,?,?,?,?,?,?)',
+                       (cid, sid, title[:100], time.time(), time.time(), parent, message_id, quote))
+        return self.conversation(sid, cid)
+
+    def threads(self, sid, parent):
+        with self.connect() as db:
+            return [dict(r) for r in db.execute('''SELECT c.id, c.title, c.anchor, c.quote, c.created, c.updated,
+                (SELECT COUNT(*) FROM messages m WHERE m.conversation=c.id AND m.role='user') AS replies
+                FROM conversations c WHERE c.session=? AND c.parent=? ORDER BY c.created''', (sid, parent))]
+
+    def thread_context(self, sid, cid, before=6):
+        """For a thread: the quoted focus and the parent chat up to the anchor message."""
+        record = self.conversation(sid, cid)
+        if not record or not record.get('parent'):
+            return None
+        with self.connect() as db:
+            rows = db.execute('''SELECT id, role, content FROM messages WHERE session=? AND conversation=? AND id<=?
+                ORDER BY id DESC LIMIT ?''', (sid, record['parent'], record['anchor'], before)).fetchall()
+        rows = list(reversed(rows))
+        anchor = next((r['content'] for r in rows if r['id'] == record['anchor']), '')
+        asked = next((r['content'] for r in reversed(rows) if r['role'] == 'user'), '')
+        return {'parent': record['parent'], 'anchor': record['anchor'], 'asked': asked[:300],
+                'focus': record['quote'] or anchor[:2000], 'quoted': bool(record['quote']),
+                'parent_conversation': [{'role': r['role'], 'content': r['content'][:2000]} for r in rows]}
 
     def default_conversation(self, sid):
         rows = self.conversations(sid)
@@ -152,6 +217,10 @@ class Store:
 
     def delete_conversation(self, sid, cid):
         with self.connect() as db:
+            # A chat's threads go with it.
+            for (child,) in db.execute('SELECT id FROM conversations WHERE session=? AND parent=?', (sid, cid)).fetchall():
+                db.execute('DELETE FROM messages WHERE session=? AND conversation=?', (sid, child))
+            db.execute('DELETE FROM conversations WHERE session=? AND parent=?', (sid, cid))
             db.execute('DELETE FROM messages WHERE session=? AND conversation=?', (sid, cid))
             db.execute('DELETE FROM conversations WHERE session=? AND id=?', (sid, cid))
 
@@ -159,21 +228,29 @@ class Store:
         cid = conversation_id or self.default_conversation(sid)
         with self.connect() as db:
             rows = db.execute('SELECT * FROM messages WHERE session=? AND conversation=? ORDER BY id DESC LIMIT ?', (sid, cid, limit)).fetchall()
-        return [{'role': r['role'], 'content': r['content'], **json.loads(r['meta'])} for r in reversed(rows)]
+        return [{'role': r['role'], 'content': r['content'], **json.loads(r['meta']), 'id': r['id']} for r in reversed(rows)]
 
     def exchange(self, sid, question, answer, meta, conversation_id=None):
         cid = conversation_id or self.default_conversation(sid)
         if not self.conversation(sid, cid):
             raise ValueError('Chat no longer exists.')
         with self.connect() as db:
-            db.executemany('INSERT INTO messages(session,role,content,meta,created,conversation) VALUES (?,?,?,?,?,?)',
-                           [(sid, 'user', question, '{}', time.time(), cid), (sid, 'assistant', answer, json.dumps(meta), time.time(), cid)])
+            ids = [db.execute('INSERT INTO messages(session,role,content,meta,created,conversation) VALUES (?,?,?,?,?,?)', row).lastrowid
+                   for row in ((sid, 'user', question, '{}', time.time(), cid), (sid, 'assistant', answer, json.dumps(meta), time.time(), cid))]
             db.execute("UPDATE conversations SET updated=?, title=CASE WHEN title='New chat' THEN ? ELSE title END WHERE id=? AND session=?",
                        (time.time(), ' '.join(question.split())[:70], cid, sid))
+            db.execute('UPDATE conversations SET updated=? WHERE session=? AND id=(SELECT parent FROM conversations WHERE id=?)',
+                       (time.time(), sid, cid))
+        # IDs let the browser open a thread on a message it has just streamed.
+        return {'user': ids[0], 'assistant': ids[1]}
 
     def clear_chat(self, sid, conversation_id=None):
         cid = conversation_id or self.default_conversation(sid)
         with self.connect() as db:
+            # Clearing a chat removes the messages its threads were anchored to, so the threads go too.
+            for (child,) in db.execute('SELECT id FROM conversations WHERE session=? AND parent=?', (sid, cid)).fetchall():
+                db.execute('DELETE FROM messages WHERE session=? AND conversation=?', (sid, child))
+            db.execute('DELETE FROM conversations WHERE session=? AND parent=?', (sid, cid))
             db.execute('DELETE FROM messages WHERE session=? AND conversation=?', (sid, cid))
 
     def delete_source(self, sid, source):

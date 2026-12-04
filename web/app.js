@@ -52,10 +52,6 @@ async function api(path, options = {}) {
   return response;
 }
 
-function scrollChat() {
-  $('conversation').scrollTop = $('conversation').scrollHeight;
-}
-
 // Only same-origin API paths and http(s) links are ever used as link targets.
 function safeUrl(url) {
   return typeof url === 'string' && (url.startsWith('/api/sources/') || /^https?:\/\//i.test(url)) ? url : '';
@@ -316,6 +312,22 @@ function openViewer(source) {
   $('viewer').showModal();
 }
 
+// Cited sources as a compact row of chips; each opens the passage.
+function addSourceChips(box, sources) {
+  if (!sources?.length) return;
+  const row = node('div', undefined, 'source-chips');
+  row.append(node('span', 'Sources', 'source-chips-label'));
+  for (const s of sources) {
+    const chip = node('button', undefined, 'source-chip');
+    chip.type = 'button';
+    chip.append(node('strong', s.citation), ` ${s.name}${unitLabel(s)}`);
+    chip.title = `Open ${s.citation}: ${s.name}${unitLabel(s)}`;
+    chip.onclick = () => openViewer(s);
+    row.append(chip);
+  }
+  box.append(row);
+}
+
 function addEvidence(box, sources, title) {
   if (!sources?.length) return;
   const detail = node('details', undefined, 'evidence');
@@ -346,25 +358,57 @@ function addEvidence(box, sources, title) {
   box.append(detail);
 }
 
-function finishMessage(box, data) {
+function actionButton(label, icon, onClick) {
+  const button = node('button', undefined, 'action');
+  button.type = 'button';
+  button.append(node('span', icon, 'action-icon'), node('span', label));
+  button.setAttribute('aria-label', label);
+  button.onclick = onClick;
+  return button;
+}
+
+async function copyText(button, text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    const label = button.lastChild;
+    label.textContent = 'Copied';
+    setTimeout(() => { label.textContent = 'Copy'; }, 1400);
+  } catch {
+    notice('Copying is blocked by the browser. Select the text and copy it manually.', true);
+  }
+}
+
+// Actions under a message. Threads open only from the main chat (no nesting).
+function addActions(box, data, view) {
+  const bar = node('div', undefined, 'message-actions');
+  const text = data.answer || data.content || '';
+  if (box.classList.contains('assistant')) {
+    const copy = actionButton('Copy', '⧉', () => copyText(copy, text));
+    bar.append(copy, actionButton('Listen', '♪', () => speakText(text)));
+  }
+  if (view === mainView && box.dataset.messageId) {
+    bar.append(actionButton('Reply in thread', '💬', () => startThread(Number(box.dataset.messageId), '')));
+  }
+  const m = data.metrics;
+  if (m) {
+    const firstToken = m.first_token_ms === null || m.first_token_ms === undefined ? '' : `First token ${(m.first_token_ms / 1000).toFixed(2)}s · `;
+    const metrics = node('span', `${m.cached ? 'Cached · ' : ''}${firstToken}Retrieval ${(m.retrieval_ms / 1000).toFixed(2)}s · ${m.route}${m.reranked ? ' · Reranked' : ''}`, 'metrics');
+    bar.append(metrics);
+  }
+  if (bar.children.length) box.append(bar);
+}
+
+function finishMessage(box, data, view = mainView) {
   const evidence = data.retrieved || data.sources || [];
   const body = box.querySelector('.message-body');
   renderAnswer(body, data.answer || data.content || '', () => evidence);
   body.classList.toggle('not-found', Boolean(data.not_found));
-  addEvidence(box, data.sources, 'Cited sources');
+  addSourceChips(box, data.sources);
   addEvidence(box, data.retrieved, 'Retrieved evidence');
   if (data.citation_warning) box.append(node('p', data.citation_warning, 'message-status error-text'));
   if (data.external_notice) box.append(node('p', data.external_notice, 'message-status'));
-  const m = data.metrics;
-  if (m) {
-    const firstToken = m.first_token_ms === null || m.first_token_ms === undefined ? '' : `First token ${(m.first_token_ms / 1000).toFixed(2)}s · `;
-    box.append(node('div', `${m.cached ? 'Cached · ' : ''}${firstToken}Retrieval ${(m.retrieval_ms / 1000).toFixed(2)}s · ${m.route}${m.reranked ? ' · Reranked' : ''}`, 'metrics'));
-  }
-  if (m?.warning) box.append(node('p', m.warning, 'message-status'));
-  const speak = node('button', 'Listen', 'quiet');
-  speak.type = 'button';
-  speak.addEventListener('click', () => speakText(data.answer || data.content));
-  box.append(speak);
+  if (data.metrics?.warning) box.append(node('p', data.metrics.warning, 'message-status'));
+  addActions(box, data, view);
 }
 
 // ---------------------------------------------------------------------------
@@ -384,16 +428,24 @@ function sidebar(open) {
   $('menu-toggle').setAttribute('aria-expanded', String(open));
 }
 
+function modeHint(mode) {
+  if (mode === 'fast') return 'Answers grounded in your selected sources.';
+  if (mode === 'research') {
+    return mcp.enabled ? `Deeper research across your sources and ${mcp.name} docs (via MCP).` : 'Deeper research across your selected sources.';
+  }
+  return 'Just ask. No documents needed.';
+}
+
 function modeChanged() {
   const mode = $('mode').value;
-  const documents = mode !== 'chat';
-  let hint = 'Just ask. No documents needed.';
-  if (mode === 'fast') hint = 'Answers grounded in your selected sources.';
-  if (mode === 'research') {
-    hint = mcp.enabled ? `Deeper research across your sources and ${mcp.name} docs (via MCP).` : 'Deeper research across your selected sources.';
-  }
-  $('mode-hint').textContent = hint;
-  $('question').placeholder = documents ? 'Ask about your sources…' : 'Message SourceRoom…';
+  $('mode-hint').textContent = modeHint(mode);
+  $('question').placeholder = mode !== 'chat' ? 'Ask about your sources…' : 'Message SourceRoom…';
+}
+
+function setBusy(value) {
+  busy = value;
+  for (const id of ['send', 'thread-send', 'new-chat']) $(id).disabled = value;
+  renderChats();
 }
 
 function renderChats() {
@@ -407,7 +459,13 @@ function renderChats() {
       lastGroup = group;
     }
     const row = node('div', undefined, 'chat-row' + (chat.id === activeChat ? ' active' : ''));
-    const open = node('button', chat.title, 'chat-open');
+    const open = node('button', undefined, 'chat-open');
+    open.append(node('span', chat.title, 'chat-title-text'));
+    if (chat.threads) {
+      const badge = node('span', `💬 ${chat.threads}`, 'chat-thread-count');
+      badge.title = `${chat.threads} thread${chat.threads === 1 ? '' : 's'}`;
+      open.append(badge);
+    }
     open.title = chat.title;
     open.disabled = busy;
     open.setAttribute('aria-current', String(chat.id === activeChat));
@@ -429,7 +487,7 @@ function renderChats() {
     remove.setAttribute('aria-label', `Delete ${chat.title}`);
     remove.disabled = busy;
     remove.onclick = async () => {
-      if (!confirm(`Delete "${chat.title}" and its messages?`)) return;
+      if (!confirm(`Delete "${chat.title}", its messages and its threads?`)) return;
       try {
         await api(`/api/conversations/${chat.id}`, {method: 'DELETE'});
         await loadChats();
@@ -458,6 +516,7 @@ async function loadChats() {
 
 async function switchChat(id) {
   if (busy) return;
+  closeThread();
   activeChat = id;
   rememberChat(id);
   selected.clear();
@@ -488,24 +547,63 @@ async function newChat() {
 // Messages and history
 // ---------------------------------------------------------------------------
 
-function message(role, text = '') {
-  $('welcome').hidden = true;
+// A view is a place messages are shown: the main chat or the thread panel.
+const mainView = {
+  container: $('messages'),
+  scroller: $('conversation'),
+  conversation: () => activeChat,
+  input: $('question'),
+  mode: $('mode'),
+};
+const threadView = {
+  container: $('thread-messages'),
+  scroller: $('thread-messages'),
+  conversation: () => thread.id,
+  input: $('thread-question'),
+  mode: $('thread-mode'),
+};
+const thread = {id: null, parent: null, anchor: null, history: []};
+let threadsByAnchor = new Map();
+
+function fitInput(box) {
+  box.style.height = 'auto';
+  box.style.height = `${box.scrollHeight}px`;
+}
+
+function scrollView(view) {
+  view.scroller.scrollTop = view.scroller.scrollHeight;
+}
+
+function message(role, text = '', view = mainView, id = null) {
+  if (view === mainView) $('welcome').hidden = true;
+  if (view === threadView) $('thread-empty').hidden = true;
   const box = node('article', undefined, `message ${role}`);
+  if (id) box.dataset.messageId = String(id);
   if (role === 'assistant') box.append(node('div', 'SOURCEROOM', 'message-label'));
   const body = node('div', text, 'message-body');
   body.dir = 'auto';
   box.append(body);
-  $('messages').append(box);
-  scrollChat();
+  view.container.append(box);
+  scrollView(view);
   return {box, body};
+}
+
+function userMessage(text, view, id) {
+  const {box} = message('user', text, view, id);
+  addActions(box, {content: text}, view);
+  return box;
 }
 
 async function loadHistory() {
   if (!activeChat) return;
   const version = ++historyRequest;
-  const messages = await (await api(`/api/history?conversation_id=${encodeURIComponent(activeChat)}`)).json();
+  const [messages, threads] = await Promise.all([
+    (await api(`/api/history?conversation_id=${encodeURIComponent(activeChat)}`)).json(),
+    (await api(`/api/conversations/${encodeURIComponent(activeChat)}/threads`)).json(),
+  ]);
   if (version !== historyRequest) return;
   history = messages;
+  indexThreads(threads);
   $('messages').replaceChildren();
   $('welcome').hidden = history.length > 0;
   const last = [...history].reverse().find(m => m.role === 'assistant');
@@ -521,9 +619,139 @@ async function loadHistory() {
   }
   modeChanged();
   for (const m of history) {
-    const {box} = message(m.role, m.content);
-    if (m.role === 'assistant') finishMessage(box, m);
+    if (m.role === 'user') userMessage(m.content, mainView, m.id);
+    else finishMessage(message('assistant', m.content, mainView, m.id).box, m, mainView);
   }
+  renderThreadChips();
+}
+
+// ---------------------------------------------------------------------------
+// Threads: a side discussion about one message, or a selected part of it
+// ---------------------------------------------------------------------------
+
+function indexThreads(threads) {
+  threadsByAnchor = new Map();
+  for (const t of threads) {
+    if (!threadsByAnchor.has(t.anchor)) threadsByAnchor.set(t.anchor, []);
+    threadsByAnchor.get(t.anchor).push(t);
+  }
+}
+
+function renderThreadChips() {
+  for (const old of $('messages').querySelectorAll('.thread-chips')) old.remove();
+  for (const [anchor, threads] of threadsByAnchor) {
+    const box = $('messages').querySelector(`.message[data-message-id="${anchor}"]`);
+    if (!box) continue;
+    const row = node('div', undefined, 'thread-chips');
+    for (const t of threads) {
+      const chip = node('button', undefined, 'thread-chip' + (t.id === thread.id ? ' active' : ''));
+      chip.type = 'button';
+      const replies = t.replies ? `${t.replies} repl${t.replies === 1 ? 'y' : 'ies'}` : 'New thread';
+      chip.append(node('span', '💬', 'action-icon'), node('strong', replies), node('span', t.quote ? `“${t.quote}”` : 'about this message', 'thread-chip-quote'));
+      chip.title = t.title;
+      chip.onclick = () => openThread(t);
+      row.append(chip);
+    }
+    const actions = box.querySelector('.message-actions');
+    if (actions) actions.before(row);
+    else box.append(row);
+  }
+}
+
+async function refreshThreads() {
+  if (!activeChat) return;
+  indexThreads(await (await api(`/api/conversations/${encodeURIComponent(activeChat)}/threads`)).json());
+  renderThreadChips();
+}
+
+async function startThread(messageId, quote) {
+  hideSelectionButton();
+  if (!activeChat || !messageId) return;
+  try {
+    const created = await (await api(`/api/conversations/${encodeURIComponent(activeChat)}/threads`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message_id: messageId, quote: quote.slice(0, 1000)}),
+    })).json();
+    await refreshThreads();
+    await openThread({...created, replies: 0});
+    loadChats().catch(() => {});
+  } catch (e) {
+    notice(e.message, true);
+  }
+}
+
+async function openThread(t) {
+  thread.id = t.id;
+  thread.parent = activeChat;
+  thread.anchor = t.anchor;
+  const anchor = history.find(m => m.id === t.anchor);
+  $('thread-title').textContent = t.title.replace(/^Thread · /, '') || 'Thread';
+  $('thread-origin').textContent = t.quote
+    ? `Selected from ${anchor?.role === 'user' ? 'your message' : 'a SourceRoom answer'}`
+    : `About ${anchor?.role === 'user' ? 'your message' : 'this SourceRoom answer'}`;
+  // A selected passage is shown verbatim; a whole answer is shown formatted.
+  if (t.quote) $('thread-focus').textContent = t.quote;
+  else $('thread-focus').replaceChildren(renderMarkdown(anchor?.content || '', () => {}));
+  $('thread-focus').classList.toggle('md', !t.quote);
+  $('thread-mode').value = $('mode').value;
+  document.body.classList.add('thread-open');
+  $('thread-panel').hidden = false;
+  for (const box of $('messages').querySelectorAll('.message.thread-anchor')) box.classList.remove('thread-anchor');
+  $('messages').querySelector(`.message[data-message-id="${t.anchor}"]`)?.classList.add('thread-anchor');
+  renderThreadChips();
+  const messages = await (await api(`/api/history?conversation_id=${encodeURIComponent(t.id)}`)).json();
+  if (thread.id !== t.id) return;
+  thread.history = messages;
+  $('thread-messages').replaceChildren($('thread-empty'));
+  $('thread-empty').hidden = messages.length > 0;
+  for (const m of messages) {
+    if (m.role === 'user') userMessage(m.content, threadView, m.id);
+    else finishMessage(message('assistant', m.content, threadView, m.id).box, m, threadView);
+  }
+  $('thread-question').focus();
+}
+
+function closeThread() {
+  thread.id = null;
+  thread.history = [];
+  document.body.classList.remove('thread-open');
+  $('thread-panel').hidden = true;
+  for (const box of $('messages').querySelectorAll('.message.thread-anchor')) box.classList.remove('thread-anchor');
+  renderThreadChips();
+}
+
+// Selecting text inside a message offers "Discuss in thread" for that exact passage.
+function hideSelectionButton() {
+  $('selection-thread').hidden = true;
+}
+
+function selectionTarget() {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed || !selection.rangeCount) return null;
+  const text = selection.toString().trim();
+  if (text.length < 3) return null;
+  const range = selection.getRangeAt(0);
+  const start = range.startContainer.parentElement?.closest('.message[data-message-id]');
+  const end = range.endContainer.parentElement?.closest('.message[data-message-id]');
+  if (!start || start !== end || !$('messages').contains(start)) return null;
+  return {id: Number(start.dataset.messageId), text, rect: range.getBoundingClientRect()};
+}
+
+function updateSelectionButton() {
+  const target = selectionTarget();
+  const button = $('selection-thread');
+  if (!target || busy) {
+    hideSelectionButton();
+    return;
+  }
+  button.hidden = false;
+  const width = button.offsetWidth;
+  const left = Math.min(window.innerWidth - width - 8, Math.max(8, target.rect.left + target.rect.width / 2 - width / 2));
+  const top = target.rect.top > 52 ? target.rect.top - 44 : target.rect.bottom + 8;
+  button.style.left = `${left}px`;
+  button.style.top = `${top}px`;
+  button.onclick = () => startThread(target.id, target.text);
 }
 
 // ---------------------------------------------------------------------------
@@ -617,30 +845,30 @@ async function uploadFiles(files) {
 }
 
 // ---------------------------------------------------------------------------
-// Asking a question (NDJSON stream)
+// Asking a question (NDJSON stream), shared by the main chat and threads
 // ---------------------------------------------------------------------------
 
-async function ask(event) {
-  event.preventDefault();
+async function ask(view) {
   if (busy) return;
-  const question = $('question').value.trim();
+  const question = view.input.value.trim();
   if (!question) return;
-  if (!activeChat) {
+  const conversationId = view.conversation();
+  if (!conversationId) {
     notice('Please wait for your chat to load.', true);
     return;
   }
-  const mode = $('mode').value;
+  const mode = view.mode.value;
   if (mode !== 'chat' && !(mode === 'research' && mcp.enabled) && !sourceRows.some(s => s.status === 'ready')) {
     notice('Add a source for document questions, or choose Chat to talk normally.', true);
     sourcePanel(true);
     return;
   }
-  busy = true;
-  $('send').disabled = true;
+  setBusy(true);
+  hideSelectionButton();
   notice('');
-  message('user', question);
-  const {box, body} = message('assistant');
-  const status = node('div', 'Connecting…', 'message-status');
+  const userBox = userMessage(question, view);
+  const {box, body} = message('assistant', '', view);
+  const status = node('div', 'Connecting…', 'message-status typing');
   box.append(status);
   let full = '';
   let done = false;
@@ -650,22 +878,21 @@ async function ask(event) {
     frame = 0;
     renderAnswer(body, full, () => evidence);
   };
-  $('new-chat').disabled = true;
-  renderChats();
   try {
     const response = await api('/api/chat', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
         question,
-        conversation_id: activeChat,
+        conversation_id: conversationId,
         language: $('language').value.trim() || 'Auto: match my question',
         mode,
         rerank: $('rerank').checked,
         source_ids: [...selected],
       }),
     });
-    $('question').value = '';
+    view.input.value = '';
+    fitInput(view.input);
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
@@ -684,11 +911,21 @@ async function ask(event) {
         done = true;
         if (frame) cancelAnimationFrame(frame);
         status.remove();
-        finishMessage(box, data);
-        history.push({role: 'user', content: question}, {role: 'assistant', content: data.answer, ...data});
+        const ids = data.message_ids || {};
+        // With the stored IDs known, the new messages can anchor threads.
+        if (ids.user) {
+          userBox.dataset.messageId = String(ids.user);
+          userBox.querySelector('.message-actions')?.remove();
+          addActions(userBox, {content: question}, view);
+        }
+        if (ids.assistant) box.dataset.messageId = String(ids.assistant);
+        finishMessage(box, data, view);
+        const record = [{role: 'user', content: question, id: ids.user}, {role: 'assistant', content: data.answer, ...data, id: ids.assistant}];
+        if (view === mainView) history.push(...record);
+        else thread.history.push(...record);
       }
       if (data.type === 'error') throw new Error(data.text);
-      scrollChat();
+      scrollView(view);
     };
     while (true) {
       const {value, done: ended} = await reader.read();
@@ -703,14 +940,15 @@ async function ask(event) {
     if (!done) throw new Error('Connection ended before the answer completed. Please retry.');
   } catch (err) {
     status.textContent = err.message + (full ? ' Partial answer was not saved.' : '');
+    status.classList.remove('typing');
     status.classList.add('error-text');
-    $('question').value = question;
+    view.input.value = question;
+    fitInput(view.input);
   } finally {
-    busy = false;
-    $('send').disabled = false;
-    $('new-chat').disabled = false;
+    setBusy(false);
     await loadChats().catch(() => {});
-    scrollChat();
+    if (view === threadView) await refreshThreads().catch(() => {});
+    scrollView(view);
   }
 }
 
@@ -819,23 +1057,33 @@ document.querySelectorAll('[data-prompt]').forEach(button => {
       sourcePanel(true);
     }
     $('question').value = button.dataset.prompt;
+    fitInput($('question'));
     $('question').focus();
   };
 });
 
-$('chat-form').onsubmit = ask;
-$('question').addEventListener('keydown', e => {
-  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-    e.preventDefault();
-    $('chat-form').requestSubmit();
-  }
-});
+// Text boxes grow with their content up to the CSS max-height.
+for (const id of ['question', 'thread-question']) $(id).addEventListener('input', () => fitInput($(id)));
+
+$('chat-form').onsubmit = e => { e.preventDefault(); ask(mainView); };
+$('thread-form').onsubmit = e => { e.preventDefault(); ask(threadView); };
+for (const [input, form] of [['question', 'chat-form'], ['thread-question', 'thread-form']]) {
+  $(input).addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      $(form).requestSubmit();
+    }
+  });
+}
 
 $('clear').onclick = async () => {
   if (busy || !activeChat) return;
+  if (threadsByAnchor.size && !confirm('Clear this chat? Its threads will be removed too.')) return;
   try {
     await api(`/api/history?conversation_id=${encodeURIComponent(activeChat)}`, {method: 'DELETE'});
+    closeThread();
     await loadHistory();
+    await loadChats();
     notice('This chat was cleared. Your other chats are unchanged.');
   } catch (e) {
     notice(e.message, true);
@@ -863,13 +1111,20 @@ $('sources-close').onclick = () => sourcePanel(false);
 $('source-backdrop').onclick = () => sourcePanel(false);
 $('menu-toggle').onclick = () => sidebar(!$('sidebar').classList.contains('open'));
 $('sidebar-backdrop').onclick = () => sidebar(false);
+$('thread-close').onclick = closeThread;
 $('viewer-close').onclick = () => $('viewer').close();
 $('viewer').addEventListener('click', e => { if (e.target === $('viewer')) $('viewer').close(); });
+$('messages').addEventListener('mouseup', () => setTimeout(updateSelectionButton, 0));
+$('messages').addEventListener('keyup', e => { if (e.shiftKey) updateSelectionButton(); });
+$('selection-thread').addEventListener('mousedown', e => e.preventDefault());  // keep the selection
+$('conversation').addEventListener('scroll', hideSelectionButton);
+document.addEventListener('mousedown', e => { if (e.target !== $('selection-thread')) hideSelectionButton(); });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') {
-    sourcePanel(false);
-    sidebar(false);
-  }
+  if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+  if (!$('source-panel').hidden) sourcePanel(false);
+  else if ($('sidebar').classList.contains('open')) sidebar(false);
+  else if (!$('thread-panel').hidden) closeThread();
+  hideSelectionButton();
 });
 
 $('rename-cancel').onclick = () => $('rename-dialog').close();
@@ -920,13 +1175,18 @@ async function openSession(health) {
   });
 }
 
+function setConnection(text, state) {
+  $('connection').textContent = text;
+  $('connection').dataset.state = state;
+}
+
 async function start() {
   try {
     const health = await (await api('/api/health')).json();
     await openSession(health);
     document.querySelector('.audio-upload').hidden = !health.server_stt;
     if (health.mcp) mcp = health.mcp;
-    $('connection').textContent = health.configured ? 'Ready to chat' : 'AI setup needed';
+    setConnection(health.configured ? 'Ready' : 'AI setup needed', health.configured ? 'ok' : 'warn');
     if (!health.configured) notice('Add a Gemini API key on the server or configure a local Ollama model.');
     await loadChats();
     const saved = recalledChat();
@@ -935,7 +1195,7 @@ async function start() {
     setInterval(() => { if (!document.hidden) loadSources().catch(() => {}); }, 4000);
   } catch (e) {
     notice(e.message, true);
-    $('connection').textContent = 'Disconnected';
+    setConnection('Offline', 'error');
   }
 }
 

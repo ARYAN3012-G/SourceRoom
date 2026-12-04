@@ -46,6 +46,8 @@ No paid service is enabled by this project. Hosted Gemini availability depends o
 - **Documents** retrieves only from your workspace sources and provides citations.
 - **Research** plans a bounded multi-query search over those sources and, when an administrator enables it, also searches one documentation repository over MCP (see below).
 
+**Threads.** To discuss one point without derailing a chat, open a thread. Use **Reply in thread** under any message, or select text inside a message and click **Discuss in thread**. A side panel opens with its own history and composer. The model sees the quoted point and the parent chat up to that message as context, and the main chat is untouched. Threads show as reply chips under their message and a 💬 count in the sidebar. They persist with the chat, and clearing or deleting the chat removes them. Threads can't be nested. On narrow screens the panel slides over the chat.
+
 Each conversation has isolated message history, an automatic title and saved response settings. Use New chat or reopen a chat from the sidebar. Existing single-chat history migrates to "Previous conversation". Sources are shared within your browser workspace; selected sources are remembered with each successful chat response. Renaming, searching, deleting, clearing, and exporting chats are supported. History still follows the seven-day anonymous-session retention; it is not an account-based, cross-device service. A new temporary tunnel hostname has a different browser cookie scope, so previous-domain sessions do not automatically transfer.
 
 ## Optional: repository documentation search in Research mode (MCP)
@@ -295,3 +297,22 @@ See `evaluation/verified-results.json`. The 10-question smoke benchmark reached 
   - The chat stream now closes its generator explicitly when the visitor disconnects.
 - **MCP cache.** Documentation results are cached for 10 minutes per server and query (`MCP_CACHE_SECONDS`). The cache holds only public documentation, never workspace data, so a repeated Research question skips the 3–4 s MCP round trip. Failed and empty lookups are not cached.
 - **Tests:** 89 pass. Model calls are mocked in unit tests; the benchmark and browser check used real local models.
+
+## Threads and interface update (4 December 2026)
+
+- **Threads** are child conversations anchored to a message, optionally with a quoted passage (`/api/conversations/{id}/threads`, session-scoped).
+  - Answers in a thread receive the focus and the parent chat up to the anchor.
+  - Document searches in a thread add the quoted point and the parent question, so a short quote such as "Power surges" still finds its evidence.
+  - Thread titles are plain text; the Markdown is stripped.
+- **Interface.**
+  - Copy, Listen and Reply-in-thread actions sit under each answer, with the metrics on the same row.
+  - Cited sources show as clickable chips.
+  - The status pill has a coloured dot, and the text boxes grow as you type.
+  - The topbar stays on one line when the thread panel is open.
+  - The thread panel is a third column on wide screens and an overlay on tablets and phones.
+- **Verification.** 97 tests pass (8 new thread tests: isolation, no nesting, cascade delete and clear, context up to the anchor, message IDs in the stream). Playwright and Chromium were run against the real app with the AI provider stubbed:
+  - opened whole-message and selected-text threads
+  - replied in each
+  - confirmed the main chat was unchanged and the reply chips survived a reload
+  - checked 1440 px, 1100 px and 390 px layouts
+  - saw no console errors

@@ -1314,3 +1314,451 @@ body:has(#files:focus-visible) #dropzone {
   font-size: 11px;
   background: #ffffff0d;
 }
+
+/* ---------------------------------------------------------------------------
+   Status, message actions and source chips
+   --------------------------------------------------------------------------- */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #ffffff07;
+  border: 1px solid #ffffff10;
+}
+
+.status-pill::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #77737f;
+}
+
+.status-pill[data-state="ok"]::before {
+  background: #6fd39a;
+  box-shadow: 0 0 8px #6fd39a80;
+}
+
+.status-pill[data-state="warn"]::before {
+  background: #e3c06b;
+}
+
+.status-pill[data-state="error"]::before {
+  background: #ef7f7f;
+}
+
+.message-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 10px;
+}
+
+.message.user .message-actions {
+  justify-content: flex-end;
+  margin: 6px -8px -4px 0;
+  opacity: 0;
+  transition: opacity .15s;
+}
+
+.message.user:hover .message-actions,
+.message.user:focus-within .message-actions {
+  opacity: 1;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: transparent;
+  color: #9a96a6;
+  font-size: 12px;
+  font-weight: 450;
+}
+
+.action:hover {
+  background: #ffffff0c;
+  color: #e6e1ef;
+}
+
+.action-icon {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.message-actions .metrics {
+  margin: 0 0 0 auto;
+  padding-left: 12px;
+  text-align: right;
+}
+
+.source-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.source-chips-label {
+  font-size: 11px;
+  color: #827c8e;
+  margin-right: 2px;
+}
+
+.source-chip {
+  max-width: 100%;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #ffffff14;
+  background: #ffffff06;
+  color: #c9c3d6;
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.source-chip strong {
+  color: #d9c9ff;
+}
+
+.source-chip:hover {
+  background: #d4c2ff14;
+  border-color: #d4c2ff40;
+}
+
+.message-status.typing::after {
+  content: '';
+  display: inline-block;
+  width: 18px;
+  text-align: left;
+  animation: dots 1.2s steps(4) infinite;
+  vertical-align: bottom;
+  overflow: hidden;
+}
+
+@keyframes dots {
+  0% { content: ''; }
+  25% { content: '.'; }
+  50% { content: '..'; }
+  75% { content: '...'; }
+}
+
+/* ---------------------------------------------------------------------------
+   Threads
+   --------------------------------------------------------------------------- */
+.chat-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chat-title-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-thread-count {
+  flex-shrink: 0;
+  font-size: 10px;
+  color: #a69bbb;
+  background: #ffffff0a;
+  border-radius: 999px;
+  padding: 2px 7px;
+}
+
+.thread-chips {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.message.user .thread-chips {
+  align-items: flex-end;
+}
+
+.thread-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid #d4c2ff2e;
+  background: #d4c2ff0d;
+  color: #d9d2e6;
+  font-size: 12px;
+  font-weight: 400;
+  text-align: left;
+}
+
+.thread-chip strong {
+  color: #e2d6ff;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.thread-chip:hover,
+.thread-chip.active {
+  background: #d4c2ff1f;
+  border-color: #d4c2ff66;
+}
+
+.thread-chip-quote {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #a7a1b4;
+}
+
+.message.thread-anchor {
+  position: relative;
+}
+
+.message.thread-anchor::before {
+  content: '';
+  position: absolute;
+  left: -16px;
+  top: 4px;
+  bottom: 4px;
+  width: 3px;
+  border-radius: 3px;
+  background: linear-gradient(#d4c2ff, #8f7ccf);
+}
+
+.message.user.thread-anchor::before {
+  left: auto;
+  right: -12px;
+}
+
+.selection-thread {
+  position: fixed;
+  z-index: 60;
+  padding: 8px 13px;
+  border-radius: 10px;
+  background: #ece4ff;
+  color: #1b1624;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 8px 30px #0009;
+}
+
+.selection-thread:hover {
+  background: #fff;
+}
+
+.thread-panel {
+  height: 100dvh;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(170deg, #1d1c22, #121215 75%);
+  border-left: 1px solid var(--line);
+}
+
+body.thread-open {
+  grid-template-columns: 260px minmax(0, 1fr) clamp(340px, 30vw, 460px);
+}
+
+.thread-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 22px 20px 10px;
+}
+
+.thread-heading {
+  min-width: 0;
+}
+
+.thread-head h2 {
+  margin: 6px 0 0;
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 1.45;
+  color: #efebf5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.thread-focus {
+  margin: 4px 20px 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #ffffff06;
+  border: 1px solid #ffffff10;
+}
+
+.thread-focus figcaption {
+  font-size: 10px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: #8e849e;
+  margin-bottom: 6px;
+}
+
+.thread-focus blockquote {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 3px solid #d4c2ff80;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #cfc9da;
+  max-height: 128px;
+  overflow: auto;
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+}
+
+.thread-messages {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 20px 16px;
+  scroll-behavior: smooth;
+}
+
+.thread-messages .message {
+  margin: 16px 0 18px;
+  max-width: none;
+}
+
+.thread-messages .message.user {
+  max-width: 92%;
+  padding: 10px 15px;
+}
+
+.thread-messages .message-body {
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.thread-messages .message-actions .metrics {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  padding: 0;
+  text-align: left;
+}
+
+.thread-empty {
+  margin: 28px 6px;
+  text-align: center;
+  color: #827c8e;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.thread-composer {
+  margin: 0 14px 14px;
+  padding: 11px 12px 10px;
+  border-radius: 18px;
+}
+
+.thread-composer textarea {
+  font-size: 14px;
+}
+
+@media(max-width:1180px) {
+  body.thread-open {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+  .thread-panel {
+    position: fixed;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: min(440px, 100%);
+    z-index: 38;
+    box-shadow: -20px 0 90px #0008;
+  }
+}
+
+@media(max-width:1050px) {
+  body.thread-open {
+    grid-template-columns: 230px minmax(0, 1fr);
+  }
+}
+
+@media(max-width:720px) {
+  .thread-panel {
+    width: 100%;
+    border-left: 0;
+  }
+  .message.user .message-actions {
+    opacity: 1;
+  }
+  .message.thread-anchor::before {
+    left: -10px;
+  }
+  .message-actions .metrics {
+    flex-basis: 100%;
+    margin: 4px 0 0;
+    padding: 0;
+    text-align: left;
+  }
+}
+
+.thread-composer textarea {
+  min-height: 46px;
+}
+
+/* Topbar stays on one line, including when the thread panel narrows it. */
+.top-actions button,
+.top-actions .status-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#chat-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thread-focus blockquote.md {
+  white-space: normal;
+}
+
+.thread-focus blockquote.md h3,
+.thread-focus blockquote.md h4,
+.thread-focus blockquote.md h5,
+.thread-focus blockquote.md h6 {
+  font-size: 13px;
+  margin: 4px 0;
+}
+
+.thread-focus blockquote.md p,
+.thread-focus blockquote.md table,
+.thread-focus blockquote.md ul,
+.thread-focus blockquote.md ol,
+.thread-focus blockquote.md pre {
+  margin-bottom: 6px;
+}
+
+@media(max-width:1599px) {
+  body.thread-open #connection {
+    display: none;
+  }
+}
+
+@media(max-width:1399px) {
+  body.thread-open #export {
+    display: none;
+  }
+}

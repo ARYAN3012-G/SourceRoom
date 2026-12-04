@@ -255,6 +255,28 @@ def new_conversation(sid=Depends(session)):
         raise HTTPException(400, str(exc))
 
 
+class ThreadInput(BaseModel):
+    message_id: int = Field(ge=1)
+    quote: str = Field(default='', max_length=1000)
+
+
+@app.get('/api/conversations/{cid}/threads')
+def list_threads(cid: str, sid=Depends(session)):
+    if not store.conversation(sid, cid):
+        raise HTTPException(404, 'Chat not found.')
+    return store.threads(sid, cid)
+
+
+@app.post('/api/conversations/{cid}/threads', status_code=201)
+def create_thread(cid: str, payload: ThreadInput, sid=Depends(session)):
+    try:
+        return store.create_thread(sid, cid, payload.message_id, payload.quote)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
 class RenameChat(BaseModel):
     title: str = Field(min_length=1, max_length=100)
 
