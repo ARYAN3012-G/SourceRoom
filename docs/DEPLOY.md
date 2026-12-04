@@ -10,7 +10,18 @@ Three ways to host a public demo without paying for anything. They differ in how
 
 Whichever you choose, set a **daily AI budget** (`DAILY_MODEL_CALLS`). For a public link, also set an **access code** (`ACCESS_CODE`), so strangers can't use up your Gemini quota.
 
-## 1. Hugging Face Spaces (Docker)
+## 1. Hugging Face Spaces (free, Gradio SDK) — what the live site uses
+
+Docker Spaces are now a paid option, so the live site runs on the free **Gradio** SDK. `deploy/hf_space/app.py` starts the normal FastAPI app on port 7860 and mounts a small Gradio status page at `/gradio`; `deploy/hf_space/README.md` is the Space's front matter.
+
+1. Create a Space at <https://huggingface.co/new-space>: **Gradio → Blank**, free hardware (CPU basic if offered, otherwise ZeroGPU), **Public**.
+2. Create a **Write** token at <https://huggingface.co/settings/tokens> and add `HF_TOKEN=hf_...` to `.env`.
+3. Run `.venv\Scripts\python.exe -m scripts.deploy_space` (`--space owner/name` for another Space). It copies the Gemini, Google, Neon and admin settings from `.env` into hidden Space secrets (LangSmith is left out on purpose), sets `PUBLIC_URL`, `COOKIE_SECURE=true`, `TRUSTED_CLIENT_IP_HEADER` and `GRADIO_SSR_MODE=false`, uploads the code, waits for the build and checks `/api/health`.
+4. Add `https://<owner>-<space>.hf.space/auth/callback` as an authorised redirect URI of the Google OAuth client.
+
+`GRADIO_SSR_MODE=false` matters: Gradio 6 otherwise starts its own Node.js server on port 7860 and SourceRoom cannot start ("address already in use").
+
+## 1b. Hugging Face Spaces (Docker, paid)
 
 The repository's `Dockerfile` already listens on port 7860, the port Spaces expects. CI builds the image and checks `/api/health` on every push.
 
