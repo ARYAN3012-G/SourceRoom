@@ -499,3 +499,24 @@ def test_servers_file_configuration(tmp_path):
     assert 'at most' in mcp_docs.load_config({'MCP_ENABLED': 'true', 'MCP_SERVERS_FILE': str(path)}).error
     path.write_text('{not json', encoding='utf-8')
     assert mcp_docs.load_config({'MCP_ENABLED': 'true', 'MCP_SERVERS_FILE': str(path)}).error
+
+
+def test_repeat_lookups_are_served_from_the_shared_cache(mcp_url):
+    cfg = config(mcp_url)
+    first = mcp_docs.search(['install guide'], cfg)
+    assert first['calls'] == 1 and first['cached'] == []
+    again = mcp_docs.search(['Install   GUIDE'], cfg)
+    # Same server and normalised query: no tool call, same evidence and provenance.
+    assert again['calls'] == 0 and again['cached'] == ['acme'] and len(CALLS) == 1
+    assert again['evidence'] == first['evidence'] and again['status'] == 'ok'
+    other = mcp_docs.search(['uninstall'], cfg)
+    assert other['calls'] >= 1 and other['cached'] == []
+
+
+def test_failed_or_empty_lookups_are_not_cached(mcp_url):
+    cfg = config(mcp_url, fetch_tool=None)
+    assert mcp_docs.search(['empty'], cfg)['status'] == 'no_results'
+    assert mcp_docs.search(['empty'], cfg)['calls'] == 1
+    down = mcp_docs.McpConfig(enabled=True, servers=(server('http://127.0.0.1:9/mcp'),), total_timeout=2)
+    assert mcp_docs.search(['install guide'], down)['status'] in ('unavailable', 'timeout')
+    assert mcp_docs.search(['install guide'], down)['cached'] == []

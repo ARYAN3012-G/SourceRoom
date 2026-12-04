@@ -117,6 +117,13 @@ class Store:
                 JOIN sources s ON c.source=s.id WHERE s.session=? AND s.status='ready' ''', (sid,))
             return [dict(r) for r in rows if not selected or r['source'] in selected]
 
+    def chunk(self, sid, chunk_id):
+        # Scoped to the session: a chunk ID from another workspace returns nothing.
+        with self.connect() as db:
+            row = db.execute('''SELECT c.id, c.source, c.page, c.text FROM chunks c JOIN sources s ON c.source=s.id
+                WHERE c.id=? AND s.session=?''', (chunk_id, sid)).fetchone()
+            return dict(row) if row else None
+
     def conversation(self, sid, cid):
         with self.connect() as db:
             row = db.execute('SELECT * FROM conversations WHERE id=? AND session=?', (cid, sid)).fetchone()

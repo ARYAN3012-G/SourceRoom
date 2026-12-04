@@ -1,12 +1,31 @@
 import io
 from pathlib import Path
 
+import regex
+
 from PIL import Image, ImageOps
 
-from . import llm
+from . import llm, office
 from .config import settings
 from .retrieval import embed
 from .web_fetch import fetch_page
+
+
+SENTENCE_END = regex.compile(r'[.!?।॥][\)"”’\]]*\s|[。！？][」』）]*')
+HEADING = regex.compile(r'^(#{1,6})\s+(.+?)\s*#*\s*$', regex.M)
+
+
+def _boundary(text, low, high):
+    """Best place to cut text[low:high]: paragraph, then sentence, then line, then word."""
+    window = text[low:high]
+    for finder in (lambda w: w.rfind('\n\n'),
+                   lambda w: max((m.end() for m in SENTENCE_END.finditer(w)), default=-1),
+                   lambda w: w.rfind('\n'),
+                   lambda w: w.rfind(' ')):
+        position = finder(window)
+        if position > 0:
+            return low + position
+    return high
 
 
 def split_text(text, size=1000, overlap=150):
@@ -17,14 +36,54 @@ def split_text(text, size=1000, overlap=150):
     while start < len(text):
         end = min(start + size, len(text))
         if end < len(text):
-            boundary = max(text.rfind('\n', start + size // 2, end), text.rfind(' ', start + size // 2, end))
-            if boundary > start:
-                end = boundary
+            end = _boundary(text, start + size // 2, end)
         if text[start:end].strip():
             yield text[start:end].strip()
         if end == len(text):
             break
-        start = max(start + 1, end - overlap)
+        # Start the overlap on a word boundary so chunks never begin mid-word.
+        next_start = max(start + 1, end - overlap)
+        space = text.find(' ', next_start, end)
+        start = space + 1 if 0 <= space < end - 1 and space - next_start < 40 else next_start
+
+
+def sections(text):
+    """Split Markdown-style headings (also produced for DOCX/XLSX) into
+    (heading path, body) so a chunk never straddles two sections."""
+    found = list(HEADING.finditer(text))
+    if not found:
+        return [('', text)]
+    parts, trail = [], []
+    if text[:found[0].start()].strip():
+        parts.append(('', text[:found[0].start()]))
+    for i, match in enumerate(found):
+        level, title = len(match.group(1)), match.group(2).strip()
+        trail = [t for t in trail if t[0] < level] + [(level, title)]
+        body = text[match.end():found[i + 1].start() if i + 1 < len(found) else len(text)]
+        heading = ' > '.join(t for _, t in trail)[:200]
+        if body.strip():
+            parts.append((heading, body))
+    # Merge tiny sections (e.g. a heading followed by one line) into the next.
+    merged = []
+    for heading, body in parts:
+        if merged and len(merged[-1][1]) < 200:
+            merged[-1] = (merged[-1][0] or heading, merged[-1][1].rstrip() + '\n\n' + body)
+        else:
+            merged.append((heading, body))
+    return merged
+
+
+def make_chunks(pages, size=1000, overlap=150):
+    return [{'page': page, 'section': heading, 'text': part}
+            for page, text in pages for heading, body in sections(text) for part in split_text(body, size, overlap)]
+
+
+def embedding_text(name, chunk, kind=''):
+    """Contextual header: the passage alone often lacks the document's subject
+    ("it supports 13 bands"); title, page and section make it retrievable."""
+    unit = 'slide' if kind == 'pptx' else 'sheet' if kind == 'sheet' else 'page'
+    header = f"{name} · {unit} {chunk['page']}" + (f" · {chunk['section']}" if chunk.get('section') else '')
+    return header + '\n' + chunk['text']
 
 
 def image_bytes(path):
@@ -74,6 +133,14 @@ def ingest(store, sid, source, path: Path | None, url='', visual=False):
                         pages.append((i + 1, text))
             if not pages:
                 raise ValueError('No extractable text. Enable visual/OCR analysis and upload again.')
+        elif path.suffix.lower() == '.docx':
+            pages = office.docx_pages(path)
+        elif path.suffix.lower() == '.pptx':
+            pages = office.pptx_pages(path)
+        elif path.suffix.lower() == '.xlsx':
+            pages = office.xlsx_pages(path)
+        elif path.suffix.lower() == '.csv':
+            pages = office.csv_pages(path.read_bytes())
         elif path.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp'):
             pages = [(1, describe_image(store, *image_bytes(path)))]
         else:
@@ -83,12 +150,13 @@ def ingest(store, sid, source, path: Path | None, url='', visual=False):
             except UnicodeDecodeError:
                 raise ValueError('Save text files as UTF-8 or UTF-16 before uploading.')
             pages = [(1, text)]
-        chunks = [{'page': page, 'text': part} for page, text in pages for part in split_text(text)]
+        chunks = make_chunks(pages)
         if not chunks:
             raise ValueError('Document contains no readable text.')
         if len(chunks) > settings.max_chunks:
             raise ValueError('Document is too large for this demo.')
-        vectors = embed([c['text'] for c in chunks])
+        record = store.source(sid, source) or {'name': '', 'kind': ''}
+        vectors = embed([embedding_text(record['name'], c, record['kind']) for c in chunks])
         store.save_chunks(sid, source, chunks, vectors, settings.embedding_model, settings.max_chunks)
     except Exception as exc:
         store.status(source, 'error', llm.safe_error(exc))

@@ -3,8 +3,6 @@ import io
 import json
 import os
 import threading
-import time
-from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -12,6 +10,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+import anyio
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -22,6 +21,7 @@ from .ingestion import ingest
 from .pipeline import answer, invalidate
 from .storage import Store
 from .body_limit import BodyLimitMiddleware
+from .guards import guards, rates  # noqa: F401  (rates is cleared by tests)
 
 store = Store(settings.data_dir)
 executor = ThreadPoolExecutor(max_workers=2)
@@ -29,7 +29,15 @@ work_slots = threading.BoundedSemaphore(8)
 chat_slots = threading.BoundedSemaphore(2)
 session_busy = set()
 state_lock = threading.Lock()
-rates = defaultdict(deque)
+# Upload suffix -> stored kind and the MIME type used when the original is served.
+FILE_TYPES = {
+    '.pdf': ('pdf', 'application/pdf'), '.txt': ('text', 'text/plain'), '.md': ('text', 'text/plain'),
+    '.png': ('image', 'image/png'), '.jpg': ('image', 'image/jpeg'), '.jpeg': ('image', 'image/jpeg'),
+    '.webp': ('image', 'image/webp'), '.csv': ('sheet', 'text/csv'),
+    '.docx': ('docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+    '.pptx': ('pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'),
+    '.xlsx': ('sheet', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+}
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -52,39 +60,7 @@ app = FastAPI(title='SourceRoom', lifespan=lifespan)
 app.add_middleware(BodyLimitMiddleware, maximum=settings.max_upload + 65536)
 
 
-@app.middleware('http')
-async def guards(request: Request, call_next):
-    if request.method not in ('GET', 'HEAD', 'OPTIONS'):
-        origin = request.headers.get('origin')
-        if origin and urlsplit(origin).netloc != request.headers.get('host'):
-            return Response('Cross-origin writes are not allowed.', status_code=403)
-        try:
-            content_length = int(request.headers.get('content-length', '0'))
-        except ValueError:
-            return Response('Invalid Content-Length.', status_code=400)
-        if content_length > settings.max_upload + 65536:
-            return Response('Upload exceeds 10 MB.', status_code=413)
-        # Ignore untrusted X-Forwarded-For; configure a trusted proxy at deployment.
-        host = request.client.host if request.client else 'unknown'
-        now = time.monotonic()
-        with state_lock:
-            # Bound memory even when many clients visit the public demo.
-            for key in list(rates):
-                if not rates[key] or rates[key][-1] < now - 60:
-                    rates.pop(key, None)
-            queue = rates[host]
-            while queue and queue[0] < now - 60:
-                queue.popleft()
-            if len(queue) >= 30:
-                return Response('Too many requests. Wait one minute.', status_code=429)
-            queue.append(now)
-    response = await call_next(request)
-    response.headers['X-Content-Type-Options'] = 'nosniff'
-    response.headers['Referrer-Policy'] = 'same-origin'
-    response.headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; media-src 'self' blob:; object-src 'none'; frame-ancestors 'self'"
-    if request.url.path.startswith('/api/'):
-        response.headers['Cache-Control'] = 'no-store'
-    return response
+app.middleware('http')(guards)
 
 
 def session(request: Request):
@@ -138,8 +114,8 @@ def enqueue(sid, source, path=None, url='', visual=False):
 async def upload(file: UploadFile = File(...), visual: bool = Form(False), sid=Depends(session)):
     name = Path((file.filename or 'upload').replace('\\', '/')).name
     suffix = Path(name).suffix.lower()
-    if suffix not in ('.pdf', '.txt', '.md', '.png', '.jpg', '.jpeg', '.webp'):
-        raise HTTPException(400, 'Upload PDF, TXT, Markdown, PNG, JPG, or WebP.')
+    if suffix not in FILE_TYPES:
+        raise HTTPException(400, 'Upload PDF, Word, PowerPoint, Excel, CSV, TXT, Markdown, PNG, JPG, or WebP.')
     data = await file.read(settings.max_upload + 1)
     await file.close()
     if len(data) > settings.max_upload:
@@ -150,7 +126,7 @@ async def upload(file: UploadFile = File(...), visual: bool = Form(False), sid=D
         raise HTTPException(503, 'Processing queue is full. Try again shortly.')
     try:
         digest = hashlib.sha256(data + str(visual).encode() + settings.embedding_model.encode()).hexdigest()
-        kind = 'pdf' if suffix == '.pdf' else 'image' if suffix in ('.png', '.jpg', '.jpeg', '.webp') else 'text'
+        kind = FILE_TYPES[suffix][0]
         source, fresh = store.add_source(sid, name, kind, digest, limit=settings.max_sources)
         if not fresh:
             work_slots.release()
@@ -198,10 +174,28 @@ def source_file(source: str, sid=Depends(session)):
     paths = list((store.root / 'uploads' / sid).glob(record['id'] + '.*'))
     if not paths:
         raise HTTPException(404, 'This source is a web page. Use its original URL.')
-    # Uploaded text is downloaded, never served as executable HTML.
-    mime = 'application/pdf' if record['kind'] == 'pdf' else 'image/jpeg' if paths[0].suffix in ('.jpg', '.jpeg') else 'image/png' if paths[0].suffix == '.png' else 'image/webp' if paths[0].suffix == '.webp' else 'text/plain'
+    # Uploaded text and Office files are downloaded, never served as executable HTML.
+    mime = FILE_TYPES.get(paths[0].suffix.lower(), ('', 'application/octet-stream'))[1]
     return FileResponse(paths[0], media_type=mime, filename=record['name'],
                         content_disposition_type='inline' if record['kind'] in ('pdf', 'image') else 'attachment')
+
+
+@app.get('/api/sources/{source}/highlight')
+def source_highlight(source: str, chunk: str, sid=Depends(session)):
+    """The cited PDF page as an image with the cited passage highlighted."""
+    record = store.source(sid, source)
+    row = store.chunk(sid, chunk) if record else None
+    if not record or not row or row['source'] != record['id']:
+        raise HTTPException(404, 'Passage not found.')
+    paths = list((store.root / 'uploads' / sid).glob(record['id'] + '.pdf'))
+    if record['kind'] != 'pdf' or not paths:
+        raise HTTPException(404, 'Highlights are available for uploaded PDFs.')
+    from .highlight import render_highlight
+    try:
+        png, found = render_highlight(paths[0], row['page'], row['text'])
+    except (ValueError, RuntimeError):
+        raise HTTPException(400, 'This page could not be rendered.')
+    return Response(png, media_type='image/png', headers={'X-Highlight-Matches': str(found)})
 
 
 @app.delete('/api/sources/{source}')
@@ -316,7 +310,18 @@ def chat(payload: ChatInput, sid=Depends(session)):
             with state_lock:
                 session_busy.discard(sid)
             chat_slots.release()
-    return StreamingResponse(events(), media_type='application/x-ndjson', headers={'X-Accel-Buffering': 'no'})
+
+    async def stream():
+        generator = events()
+        try:
+            while (line := await anyio.to_thread.run_sync(next, generator, None)) is not None:
+                yield line
+        finally:
+            # Also runs when the visitor closes the tab mid-answer. Closing the
+            # generator explicitly releases the busy lock and chat slot at once,
+            # rather than relying on CPython reference counting to finalise it.
+            await anyio.to_thread.run_sync(generator.close)
+    return StreamingResponse(stream(), media_type='application/x-ndjson', headers={'X-Accel-Buffering': 'no'})
 
 
 @app.post('/api/transcribe')

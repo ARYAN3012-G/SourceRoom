@@ -92,7 +92,8 @@ def session_index(store, sid):
     index = {'fingerprint': fingerprint,
              'rows': [{k: v for k, v in r.items() if k != 'vector'} for r in rows],
              'matrix': np.stack([np.frombuffer(r['vector'], dtype=np.float32) for r in rows]) if rows else None,
-             'counts': [Counter(tokens(r['text'])) for r in rows]}
+             'counts': [Counter(tokens(r['text'])) for r in rows],
+             'by_id': {r['id']: i for i, r in enumerate(rows)}}
     with INDEX_LOCK:
         INDEXES[sid] = index
         INDEXES.move_to_end(sid)
@@ -119,6 +120,23 @@ def diversify(order, rows, top_k):
     return (picked + overflow)[:top_k]
 
 
+NEIGHBOR_CHARS = 350
+
+
+def neighbors(index, row):
+    """Text just before and after a chunk in the same document. Chunk IDs are
+    '<source>-<n>' in reading order, so a passage cut mid-explanation gets
+    the surrounding sentences as extra context for the answer model."""
+    source, _, number = row['id'].rpartition('-')
+    if not number.isdigit():
+        return '', ''
+    def text(n):
+        position = index['by_id'].get(f'{source}-{n}')
+        return index['rows'][position]['text'] if position is not None else ''
+    before, after = text(int(number) - 1), text(int(number) + 1)
+    return before[-NEIGHBOR_CHARS:], after[:NEIGHBOR_CHARS]
+
+
 def search(store, sid, question, selected=None, rerank=True, top_k=6, context=''):
     """Hybrid search. `context` is an optional follow-up rewrite (previous
     question + current one); candidates come from both, so a topic change in
@@ -143,6 +161,7 @@ def search(store, sid, question, selected=None, rerank=True, top_k=6, context=''
     candidates = fuse(rankings)[:20]
     used_rerank = False
     warning = ''
+    relevance = {}
     if rerank and candidates:
         try:
             with MODEL_LOCK:
@@ -151,6 +170,7 @@ def search(store, sid, question, selected=None, rerank=True, top_k=6, context=''
                 for q in queries:
                     scores = np.asarray(model.predict([(q, rows[i]['text']) for i in candidates], batch_size=8), dtype=float)
                     best = scores if best is None else np.maximum(best, scores)
+            relevance = {i: float(score) for i, score in zip(candidates, best)}
             candidates = [i for _, i in sorted(zip(best, candidates), key=lambda pair: -pair[0])]
             used_rerank = True
         except (OSError, RuntimeError, ValueError):
@@ -159,5 +179,9 @@ def search(store, sid, question, selected=None, rerank=True, top_k=6, context=''
     for i in diversify(candidates, rows, top_k):
         row = {k: v for k, v in rows[i].items() if k != 'model'}
         row['dense_score'] = float(dense[i])
+        if i in relevance:
+            row['rerank_score'] = relevance[i]
+        row['before'], row['after'] = neighbors(index, rows[i])
         result.append(row)
-    return result, {'candidates': len(candidates), 'reranked': used_rerank, 'warning': warning}
+    return result, {'candidates': len(candidates), 'reranked': used_rerank, 'warning': warning,
+                    'top_relevance': max(relevance.values()) if relevance else None}

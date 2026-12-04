@@ -1,0 +1,1499 @@
+{
+  "embedding_model": "intfloat/multilingual-e5-small",
+  "reranker": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "chunk_headers": true,
+  "chunks": 18,
+  "hybrid": {
+    "hit_at_3": 0.935,
+    "mrr": 0.871,
+    "followup_hit_at_3": 1,
+    "median_ms": 52.7,
+    "misses": [
+      {
+        "question": "How long does the X100 take to boot?",
+        "language": "en",
+        "hit_at_3": false,
+        "mrr": 0.0,
+        "retrieved": [
+          "aurora-x100-manual.pdf p4",
+          "aurora-x100-manual.pdf p2",
+          "aurora-x200-manual.pdf p1"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "Sentinel-2 में कितने स्पेक्ट्रल बैंड हैं?",
+        "language": "hi-cross",
+        "hit_at_3": false,
+        "mrr": 0.0,
+        "retrieved": [
+          "sentinel-2-overview.pdf p1",
+          "sentinel-2-overview.pdf p3",
+          "aurora-x200-manual.pdf p2"
+        ],
+        "top_relevance": null
+      }
+    ],
+    "results": [
+      {
+        "question": "What is the default IP address to open the X100 setup page?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 0.5,
+        "retrieved": [
+          "aurora-x100-manual.pdf p2",
+          "aurora-x100-manual.pdf p1",
+          "aurora-x200-manual.pdf p1"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "How long does the X100 take to boot?",
+        "language": "en",
+        "hit_at_3": false,
+        "mrr": 0.0,
+        "retrieved": [
+          "aurora-x100-manual.pdf p4",
+          "aurora-x100-manual.pdf p2",
+          "aurora-x200-manual.pdf p1"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "What is the maximum speed of the X100 on the 5 GHz band?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x100-manual.pdf p2",
+          "aurora-x200-manual.pdf p2",
+          "aurora-x100-manual.pdf p3"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "How many devices can connect to the Aurora X100?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x100-manual.pdf p2",
+          "aurora-x100-manual.pdf p1",
+          "aurora-x200-manual.pdf p1"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "Is band steering enabled by default on the X100?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x100-manual.pdf p2",
+          "aurora-x200-manual.pdf p2",
+          "aurora-x100-manual.pdf p3"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "How do I factory reset the X100?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x100-manual.pdf p3",
+          "aurora-x200-manual.pdf p3",
+          "aurora-x100-manual.pdf p4"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "When does the X100 check for firmware updates?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 0.5,
+        "retrieved": [
+          "aurora-x100-manual.pdf p4",
+          "aurora-x100-manual.pdf p3",
+          "aurora-x200-manual.pdf p3"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "How long is the X100 warranty?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x100-manual.pdf p4",
+          "aurora-x100-manual.pdf p2",
+          "aurora-x200-manual.pdf p3"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "Does the X100 warranty cover power surge damage?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x100-manual.pdf p4",
+          "aurora-x100-manual.pdf p1",
+          "aurora-x200-manual.pdf p3"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "How many mesh satellites does the X200 support?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x200-manual.pdf p2",
+          "aurora-x200-manual.pdf p1",
+          "aurora-x100-manual.pdf p4"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "What Wi-Fi standard does the X200 use?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x200-manual.pdf p2",
+          "aurora-x100-manual.pdf p2",
+          "aurora-x200-manual.pdf p1"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "How long do I hold the reset pin on the X200?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x200-manual.pdf p3",
+          "aurora-x100-manual.pdf p3",
+          "aurora-x200-manual.pdf p2"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "What does an orange ring on a mesh satellite mean?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x200-manual.pdf p3",
+          "aurora-x200-manual.pdf p1",
+          "sentinel-2-overview.pdf p2"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "How many days of annual leave do full-time employees get?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "leave-policy-2026.pdf p2",
+          "leave-policy-2026.pdf p1",
+          "aurora-x200-manual.pdf p3"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "How many unused leave days can be carried over, and when do they expire?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "leave-policy-2026.pdf p2",
+          "leave-policy-2026.pdf p3",
+          "sentinel-2-overview.pdf p3"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "When is a medical certificate required for sick leave?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "leave-policy-2026.pdf p3",
+          "leave-policy-2026.pdf p1",
+          "aurora-x200-manual.pdf p3"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "How much parental leave do adoptive parents receive?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "leave-policy-2026.pdf p4",
+          "leave-policy-2026.pdf p2",
+          "jal-sanrakshan-yojana.txt p1"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "How far in advance must leave be requested?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "leave-policy-2026.pdf p1",
+          "leave-policy-2026.pdf p4",
+          "landsat-8-overview.pdf p1"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "Who is eligible for paid parental leave?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "leave-policy-2026.pdf p4",
+          "leave-policy-2026.pdf p1",
+          "aurora-x200-manual.pdf p3"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "How many spectral bands does Sentinel-2 measure?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "sentinel-2-overview.pdf p2",
+          "sentinel-2-overview.pdf p1",
+          "landsat-8-overview.pdf p2"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "What is the swath width of Sentinel-2?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 0.5,
+        "retrieved": [
+          "sentinel-2-overview.pdf p1",
+          "sentinel-2-overview.pdf p2",
+          "aurora-x100-manual.pdf p2"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "How often does Sentinel-2 revisit the equator?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "sentinel-2-overview.pdf p3",
+          "sentinel-2-overview.pdf p1",
+          "landsat-8-overview.pdf p1"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "When was Sentinel-2B launched?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "sentinel-2-overview.pdf p1",
+          "sentinel-2-overview.pdf p3",
+          "landsat-8-overview.pdf p1"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "Which Sentinel-2 bands help estimate chlorophyll?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "sentinel-2-overview.pdf p3",
+          "sentinel-2-overview.pdf p1",
+          "landsat-8-overview.pdf p2"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "What is the thermal band resolution of Landsat 8?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "landsat-8-overview.pdf p2",
+          "landsat-8-overview.pdf p1",
+          "sentinel-2-overview.pdf p2"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "What is the revisit time of Landsat 8?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "landsat-8-overview.pdf p1",
+          "landsat-8-overview.pdf p2",
+          "leave-policy-2026.pdf p1"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "प्रत्येक पंचायत को कितना अनुदान मिलेगा?",
+        "language": "hi",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "jal-sanrakshan-yojana.txt p1",
+          "leave-policy-2026.pdf p2",
+          "landsat-8-overview.pdf p2"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "ड्रिप सिंचाई पर कितनी सब्सिडी है?",
+        "language": "hi",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "jal-sanrakshan-yojana.txt p1",
+          "sentinel-2-overview.pdf p3",
+          "guia-cafe.txt p1"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "¿Cuál es la temperatura ideal del agua para el café?",
+        "language": "es",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "guia-cafe.txt p1",
+          "jal-sanrakshan-yojana.txt p1",
+          "landsat-8-overview.pdf p2"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "How long should an espresso extraction take?",
+        "language": "en-cross",
+        "hit_at_3": true,
+        "mrr": 0.5,
+        "retrieved": [
+          "aurora-x200-manual.pdf p3",
+          "guia-cafe.txt p1",
+          "leave-policy-2026.pdf p3"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "Sentinel-2 में कितने स्पेक्ट्रल बैंड हैं?",
+        "language": "hi-cross",
+        "hit_at_3": false,
+        "mrr": 0.0,
+        "retrieved": [
+          "sentinel-2-overview.pdf p1",
+          "sentinel-2-overview.pdf p3",
+          "aurora-x200-manual.pdf p2"
+        ],
+        "top_relevance": null
+      }
+    ],
+    "followups": [
+      {
+        "question": "And on the X200?",
+        "history": "How do I factory reset the X100?",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x200-manual.pdf p3",
+          "aurora-x200-manual.pdf p2",
+          "aurora-x100-manual.pdf p3"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "What about sick leave?",
+        "history": "How many days of annual leave do full-time employees get?",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "leave-policy-2026.pdf p3",
+          "leave-policy-2026.pdf p1",
+          "aurora-x200-manual.pdf p1"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "And Landsat 8?",
+        "history": "How often does Sentinel-2 revisit the equator?",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "landsat-8-overview.pdf p1",
+          "sentinel-2-overview.pdf p3",
+          "landsat-8-overview.pdf p2"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "Does it cover liquid damage?",
+        "history": "What is the X100 warranty?",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x100-manual.pdf p4",
+          "aurora-x200-manual.pdf p3",
+          "sentinel-2-overview.pdf p3"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "What resolution do they have?",
+        "history": "How many spectral bands does Sentinel-2 measure?",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "sentinel-2-overview.pdf p2",
+          "landsat-8-overview.pdf p2",
+          "leave-policy-2026.pdf p4"
+        ],
+        "top_relevance": null
+      },
+      {
+        "question": "How long must I have worked to qualify?",
+        "history": "How much parental leave do birth parents get?",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "leave-policy-2026.pdf p4",
+          "leave-policy-2026.pdf p2",
+          "sentinel-2-overview.pdf p2"
+        ],
+        "top_relevance": null
+      }
+    ]
+  },
+  "reranked": {
+    "hit_at_3": 0.968,
+    "mrr": 0.952,
+    "followup_hit_at_3": 1,
+    "median_ms": 1026.7,
+    "misses": [
+      {
+        "question": "What is the swath width of Sentinel-2?",
+        "language": "en",
+        "hit_at_3": false,
+        "mrr": 0.0,
+        "retrieved": [
+          "sentinel-2-overview.pdf p1",
+          "sentinel-2-overview.pdf p3",
+          "landsat-8-overview.pdf p2"
+        ],
+        "top_relevance": 1.761067509651184
+      }
+    ],
+    "results": [
+      {
+        "question": "What is the default IP address to open the X100 setup page?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x100-manual.pdf p1",
+          "aurora-x100-manual.pdf p2",
+          "aurora-x200-manual.pdf p1"
+        ],
+        "top_relevance": 2.9540021419525146
+      },
+      {
+        "question": "How long does the X100 take to boot?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x100-manual.pdf p1",
+          "aurora-x100-manual.pdf p4",
+          "aurora-x200-manual.pdf p1"
+        ],
+        "top_relevance": 2.6193506717681885
+      },
+      {
+        "question": "What is the maximum speed of the X100 on the 5 GHz band?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x100-manual.pdf p2",
+          "aurora-x200-manual.pdf p2",
+          "aurora-x100-manual.pdf p3"
+        ],
+        "top_relevance": 8.63029956817627
+      },
+      {
+        "question": "How many devices can connect to the Aurora X100?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x100-manual.pdf p2",
+          "aurora-x100-manual.pdf p1",
+          "aurora-x200-manual.pdf p1"
+        ],
+        "top_relevance": 6.141106128692627
+      },
+      {
+        "question": "Is band steering enabled by default on the X100?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x100-manual.pdf p2",
+          "aurora-x200-manual.pdf p2",
+          "aurora-x100-manual.pdf p3"
+        ],
+        "top_relevance": 10.254617691040039
+      },
+      {
+        "question": "How do I factory reset the X100?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x100-manual.pdf p3",
+          "aurora-x200-manual.pdf p3",
+          "aurora-x100-manual.pdf p2"
+        ],
+        "top_relevance": 10.299762725830078
+      },
+      {
+        "question": "When does the X100 check for firmware updates?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x100-manual.pdf p3",
+          "aurora-x100-manual.pdf p4",
+          "leave-policy-2026.pdf p2"
+        ],
+        "top_relevance": 6.930811405181885
+      },
+      {
+        "question": "How long is the X100 warranty?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x100-manual.pdf p4",
+          "aurora-x200-manual.pdf p3",
+          "aurora-x100-manual.pdf p2"
+        ],
+        "top_relevance": 6.699584484100342
+      },
+      {
+        "question": "Does the X100 warranty cover power surge damage?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x100-manual.pdf p4",
+          "aurora-x100-manual.pdf p2",
+          "jal-sanrakshan-yojana.txt p1"
+        ],
+        "top_relevance": 10.661307334899902
+      },
+      {
+        "question": "How many mesh satellites does the X200 support?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x200-manual.pdf p2",
+          "aurora-x200-manual.pdf p1",
+          "aurora-x100-manual.pdf p2"
+        ],
+        "top_relevance": 10.680428504943848
+      },
+      {
+        "question": "What Wi-Fi standard does the X200 use?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x200-manual.pdf p2",
+          "aurora-x200-manual.pdf p1",
+          "aurora-x100-manual.pdf p2"
+        ],
+        "top_relevance": 9.590763092041016
+      },
+      {
+        "question": "How long do I hold the reset pin on the X200?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x200-manual.pdf p3",
+          "aurora-x100-manual.pdf p3",
+          "aurora-x200-manual.pdf p1"
+        ],
+        "top_relevance": 10.697497367858887
+      },
+      {
+        "question": "What does an orange ring on a mesh satellite mean?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x200-manual.pdf p3",
+          "sentinel-2-overview.pdf p2",
+          "sentinel-2-overview.pdf p3"
+        ],
+        "top_relevance": 1.3340086936950684
+      },
+      {
+        "question": "How many days of annual leave do full-time employees get?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "leave-policy-2026.pdf p2",
+          "leave-policy-2026.pdf p3",
+          "aurora-x100-manual.pdf p4"
+        ],
+        "top_relevance": 10.444436073303223
+      },
+      {
+        "question": "How many unused leave days can be carried over, and when do they expire?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "leave-policy-2026.pdf p2",
+          "leave-policy-2026.pdf p3",
+          "landsat-8-overview.pdf p1"
+        ],
+        "top_relevance": 7.62939453125
+      },
+      {
+        "question": "When is a medical certificate required for sick leave?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "leave-policy-2026.pdf p3",
+          "leave-policy-2026.pdf p1",
+          "jal-sanrakshan-yojana.txt p1"
+        ],
+        "top_relevance": 5.164355754852295
+      },
+      {
+        "question": "How much parental leave do adoptive parents receive?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "leave-policy-2026.pdf p4",
+          "leave-policy-2026.pdf p3",
+          "guia-cafe.txt p1"
+        ],
+        "top_relevance": 7.769172191619873
+      },
+      {
+        "question": "How far in advance must leave be requested?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "leave-policy-2026.pdf p1",
+          "leave-policy-2026.pdf p3",
+          "guia-cafe.txt p1"
+        ],
+        "top_relevance": 0.34079664945602417
+      },
+      {
+        "question": "Who is eligible for paid parental leave?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "leave-policy-2026.pdf p4",
+          "leave-policy-2026.pdf p3",
+          "jal-sanrakshan-yojana.txt p1"
+        ],
+        "top_relevance": 3.2102017402648926
+      },
+      {
+        "question": "How many spectral bands does Sentinel-2 measure?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "sentinel-2-overview.pdf p2",
+          "sentinel-2-overview.pdf p3",
+          "landsat-8-overview.pdf p2"
+        ],
+        "top_relevance": 1.2305294275283813
+      },
+      {
+        "question": "What is the swath width of Sentinel-2?",
+        "language": "en",
+        "hit_at_3": false,
+        "mrr": 0.0,
+        "retrieved": [
+          "sentinel-2-overview.pdf p1",
+          "sentinel-2-overview.pdf p3",
+          "landsat-8-overview.pdf p2"
+        ],
+        "top_relevance": 1.761067509651184
+      },
+      {
+        "question": "How often does Sentinel-2 revisit the equator?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "sentinel-2-overview.pdf p3",
+          "sentinel-2-overview.pdf p1",
+          "landsat-8-overview.pdf p1"
+        ],
+        "top_relevance": 10.834370613098145
+      },
+      {
+        "question": "When was Sentinel-2B launched?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "sentinel-2-overview.pdf p1",
+          "sentinel-2-overview.pdf p3",
+          "landsat-8-overview.pdf p1"
+        ],
+        "top_relevance": 10.60439395904541
+      },
+      {
+        "question": "Which Sentinel-2 bands help estimate chlorophyll?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "sentinel-2-overview.pdf p3",
+          "sentinel-2-overview.pdf p1",
+          "landsat-8-overview.pdf p1"
+        ],
+        "top_relevance": 9.244757652282715
+      },
+      {
+        "question": "What is the thermal band resolution of Landsat 8?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "landsat-8-overview.pdf p2",
+          "landsat-8-overview.pdf p1",
+          "jal-sanrakshan-yojana.txt p1"
+        ],
+        "top_relevance": 10.92186450958252
+      },
+      {
+        "question": "What is the revisit time of Landsat 8?",
+        "language": "en",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "landsat-8-overview.pdf p1",
+          "landsat-8-overview.pdf p2",
+          "leave-policy-2026.pdf p3"
+        ],
+        "top_relevance": 10.902724266052246
+      },
+      {
+        "question": "प्रत्येक पंचायत को कितना अनुदान मिलेगा?",
+        "language": "hi",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "jal-sanrakshan-yojana.txt p1",
+          "leave-policy-2026.pdf p2",
+          "leave-policy-2026.pdf p3"
+        ],
+        "top_relevance": 2.6048543453216553
+      },
+      {
+        "question": "ड्रिप सिंचाई पर कितनी सब्सिडी है?",
+        "language": "hi",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "jal-sanrakshan-yojana.txt p1",
+          "guia-cafe.txt p1",
+          "aurora-x200-manual.pdf p2"
+        ],
+        "top_relevance": 2.373262405395508
+      },
+      {
+        "question": "¿Cuál es la temperatura ideal del agua para el café?",
+        "language": "es",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "guia-cafe.txt p1",
+          "sentinel-2-overview.pdf p1",
+          "landsat-8-overview.pdf p1"
+        ],
+        "top_relevance": 3.071913480758667
+      },
+      {
+        "question": "How long should an espresso extraction take?",
+        "language": "en-cross",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "guia-cafe.txt p1",
+          "jal-sanrakshan-yojana.txt p1",
+          "landsat-8-overview.pdf p1"
+        ],
+        "top_relevance": 1.96360182762146
+      },
+      {
+        "question": "Sentinel-2 में कितने स्पेक्ट्रल बैंड हैं?",
+        "language": "hi-cross",
+        "hit_at_3": true,
+        "mrr": 0.5,
+        "retrieved": [
+          "sentinel-2-overview.pdf p1",
+          "sentinel-2-overview.pdf p2",
+          "landsat-8-overview.pdf p2"
+        ],
+        "top_relevance": 1.482289433479309
+      }
+    ],
+    "followups": [
+      {
+        "question": "And on the X200?",
+        "history": "How do I factory reset the X100?",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x200-manual.pdf p3",
+          "aurora-x100-manual.pdf p3",
+          "aurora-x200-manual.pdf p2"
+        ],
+        "top_relevance": 7.37890100479126
+      },
+      {
+        "question": "What about sick leave?",
+        "history": "How many days of annual leave do full-time employees get?",
+        "hit_at_3": true,
+        "mrr": 0.5,
+        "retrieved": [
+          "leave-policy-2026.pdf p2",
+          "leave-policy-2026.pdf p3",
+          "sentinel-2-overview.pdf p1"
+        ],
+        "top_relevance": 7.114678382873535
+      },
+      {
+        "question": "And Landsat 8?",
+        "history": "How often does Sentinel-2 revisit the equator?",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "landsat-8-overview.pdf p1",
+          "sentinel-2-overview.pdf p3",
+          "landsat-8-overview.pdf p2"
+        ],
+        "top_relevance": 9.89682674407959
+      },
+      {
+        "question": "Does it cover liquid damage?",
+        "history": "What is the X100 warranty?",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "aurora-x100-manual.pdf p4",
+          "aurora-x100-manual.pdf p2",
+          "jal-sanrakshan-yojana.txt p1"
+        ],
+        "top_relevance": 8.828713417053223
+      },
+      {
+        "question": "What resolution do they have?",
+        "history": "How many spectral bands does Sentinel-2 measure?",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "sentinel-2-overview.pdf p2",
+          "landsat-8-overview.pdf p2",
+          "sentinel-2-overview.pdf p3"
+        ],
+        "top_relevance": 2.715710163116455
+      },
+      {
+        "question": "How long must I have worked to qualify?",
+        "history": "How much parental leave do birth parents get?",
+        "hit_at_3": true,
+        "mrr": 1.0,
+        "retrieved": [
+          "leave-policy-2026.pdf p4",
+          "leave-policy-2026.pdf p3",
+          "aurora-x100-manual.pdf p4"
+        ],
+        "top_relevance": 7.2457194328308105
+      }
+    ]
+  },
+  "threshold": {
+    "answerable_min": 0.34,
+    "answerable_p05": 1.23,
+    "unanswerable_by_type": {
+      "off-topic": {
+        "max": -4.53,
+        "min": -7.85,
+        "caught_at_safe": 1.0
+      },
+      "adjacent": {
+        "max": 3.95,
+        "min": -2.63,
+        "caught_at_safe": 0.167
+      }
+    },
+    "safe_cutoff": {
+      "threshold": -2.6,
+      "false_refusal": 0.0,
+      "unanswerable_caught": 0.643
+    },
+    "sweep": [
+      {
+        "threshold": -12.0,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.0
+      },
+      {
+        "threshold": -11.5,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.0
+      },
+      {
+        "threshold": -11.0,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.0
+      },
+      {
+        "threshold": -10.5,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.0
+      },
+      {
+        "threshold": -10.0,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.0
+      },
+      {
+        "threshold": -9.5,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.0
+      },
+      {
+        "threshold": -9.0,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.0
+      },
+      {
+        "threshold": -8.5,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.0
+      },
+      {
+        "threshold": -8.0,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.0
+      },
+      {
+        "threshold": -7.9,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.0
+      },
+      {
+        "threshold": -7.8,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.143
+      },
+      {
+        "threshold": -7.5,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.143
+      },
+      {
+        "threshold": -7.0,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.143
+      },
+      {
+        "threshold": -6.9,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.143
+      },
+      {
+        "threshold": -6.5,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.214
+      },
+      {
+        "threshold": -6.0,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.214
+      },
+      {
+        "threshold": -5.7,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.286
+      },
+      {
+        "threshold": -5.5,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.286
+      },
+      {
+        "threshold": -5.3,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.357
+      },
+      {
+        "threshold": -5.1,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.429
+      },
+      {
+        "threshold": -5.0,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.429
+      },
+      {
+        "threshold": -4.7,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.429
+      },
+      {
+        "threshold": -4.5,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.571
+      },
+      {
+        "threshold": -4.0,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.571
+      },
+      {
+        "threshold": -3.5,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.571
+      },
+      {
+        "threshold": -3.0,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.571
+      },
+      {
+        "threshold": -2.6,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.643
+      },
+      {
+        "threshold": -2.5,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.643
+      },
+      {
+        "threshold": -2.0,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.643
+      },
+      {
+        "threshold": -1.5,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.643
+      },
+      {
+        "threshold": -1.0,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.643
+      },
+      {
+        "threshold": -0.5,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.643
+      },
+      {
+        "threshold": 0.0,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.643
+      },
+      {
+        "threshold": 0.3,
+        "false_refusal": 0.0,
+        "unanswerable_caught": 0.643
+      },
+      {
+        "threshold": 0.5,
+        "false_refusal": 0.027,
+        "unanswerable_caught": 0.643
+      },
+      {
+        "threshold": 0.8,
+        "false_refusal": 0.027,
+        "unanswerable_caught": 0.643
+      },
+      {
+        "threshold": 1.0,
+        "false_refusal": 0.027,
+        "unanswerable_caught": 0.786
+      },
+      {
+        "threshold": 1.2,
+        "false_refusal": 0.027,
+        "unanswerable_caught": 0.857
+      },
+      {
+        "threshold": 1.3,
+        "false_refusal": 0.054,
+        "unanswerable_caught": 0.857
+      },
+      {
+        "threshold": 1.5,
+        "false_refusal": 0.108,
+        "unanswerable_caught": 0.857
+      },
+      {
+        "threshold": 1.7,
+        "false_refusal": 0.108,
+        "unanswerable_caught": 0.857
+      },
+      {
+        "threshold": 1.8,
+        "false_refusal": 0.135,
+        "unanswerable_caught": 0.929
+      },
+      {
+        "threshold": 2.0,
+        "false_refusal": 0.162,
+        "unanswerable_caught": 0.929
+      },
+      {
+        "threshold": 2.4,
+        "false_refusal": 0.189,
+        "unanswerable_caught": 0.929
+      },
+      {
+        "threshold": 2.5,
+        "false_refusal": 0.189,
+        "unanswerable_caught": 0.929
+      },
+      {
+        "threshold": 2.6,
+        "false_refusal": 0.189,
+        "unanswerable_caught": 0.929
+      },
+      {
+        "threshold": 2.7,
+        "false_refusal": 0.243,
+        "unanswerable_caught": 0.929
+      },
+      {
+        "threshold": 3.0,
+        "false_refusal": 0.297,
+        "unanswerable_caught": 0.929
+      },
+      {
+        "threshold": 3.1,
+        "false_refusal": 0.324,
+        "unanswerable_caught": 0.929
+      },
+      {
+        "threshold": 3.2,
+        "false_refusal": 0.324,
+        "unanswerable_caught": 0.929
+      },
+      {
+        "threshold": 3.5,
+        "false_refusal": 0.351,
+        "unanswerable_caught": 0.929
+      },
+      {
+        "threshold": 4.0,
+        "false_refusal": 0.351,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 4.5,
+        "false_refusal": 0.351,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 5.0,
+        "false_refusal": 0.351,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 5.2,
+        "false_refusal": 0.378,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 5.5,
+        "false_refusal": 0.378,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 6.0,
+        "false_refusal": 0.378,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 6.1,
+        "false_refusal": 0.378,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 6.7,
+        "false_refusal": 0.432,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 6.9,
+        "false_refusal": 0.432,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 7.1,
+        "false_refusal": 0.459,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 7.2,
+        "false_refusal": 0.486,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 7.4,
+        "false_refusal": 0.541,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 7.6,
+        "false_refusal": 0.541,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 7.8,
+        "false_refusal": 0.595,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 8.6,
+        "false_refusal": 0.595,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 8.8,
+        "false_refusal": 0.622,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 9.2,
+        "false_refusal": 0.649,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 9.6,
+        "false_refusal": 0.703,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 9.9,
+        "false_refusal": 0.73,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 10.3,
+        "false_refusal": 0.784,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 10.4,
+        "false_refusal": 0.784,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 10.6,
+        "false_refusal": 0.811,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 10.7,
+        "false_refusal": 0.919,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 10.8,
+        "false_refusal": 0.919,
+        "unanswerable_caught": 1.0
+      },
+      {
+        "threshold": 10.9,
+        "false_refusal": 0.946,
+        "unanswerable_caught": 1.0
+      }
+    ],
+    "unanswerable": [
+      {
+        "question": "Who won the 2022 FIFA World Cup?",
+        "type": "off-topic",
+        "top_relevance": -7.833781719207764,
+        "retrieved": [
+          "leave-policy-2026.pdf p2",
+          "landsat-8-overview.pdf p1",
+          "leave-policy-2026.pdf p3"
+        ]
+      },
+      {
+        "question": "Give me a recipe for chocolate chip cookies.",
+        "type": "off-topic",
+        "top_relevance": -4.680960655212402,
+        "retrieved": [
+          "guia-cafe.txt p1",
+          "sentinel-2-overview.pdf p3",
+          "jal-sanrakshan-yojana.txt p1"
+        ]
+      },
+      {
+        "question": "What is the capital of Australia?",
+        "type": "off-topic",
+        "top_relevance": -5.743137836456299,
+        "retrieved": [
+          "sentinel-2-overview.pdf p1",
+          "landsat-8-overview.pdf p1",
+          "leave-policy-2026.pdf p2"
+        ]
+      },
+      {
+        "question": "Explain how a transformer neural network works.",
+        "type": "off-topic",
+        "top_relevance": -6.862229824066162,
+        "retrieved": [
+          "sentinel-2-overview.pdf p2",
+          "sentinel-2-overview.pdf p3",
+          "aurora-x100-manual.pdf p2"
+        ]
+      },
+      {
+        "question": "What's the weather in Mumbai tomorrow?",
+        "type": "off-topic",
+        "top_relevance": -4.525905132293701,
+        "retrieved": [
+          "jal-sanrakshan-yojana.txt p1",
+          "leave-policy-2026.pdf p2",
+          "sentinel-2-overview.pdf p3"
+        ]
+      },
+      {
+        "question": "Write a Python function to reverse a linked list.",
+        "type": "off-topic",
+        "top_relevance": -7.852893352508545,
+        "retrieved": [
+          "sentinel-2-overview.pdf p3",
+          "sentinel-2-overview.pdf p2",
+          "leave-policy-2026.pdf p2"
+        ]
+      },
+      {
+        "question": "मुझे क्रिकेट के नियम समझाइए।",
+        "type": "off-topic",
+        "top_relevance": -5.132616996765137,
+        "retrieved": [
+          "leave-policy-2026.pdf p2",
+          "sentinel-2-overview.pdf p2",
+          "leave-policy-2026.pdf p3"
+        ]
+      },
+      {
+        "question": "¿Quién escribió Cien años de soledad?",
+        "type": "off-topic",
+        "top_relevance": -5.348261833190918,
+        "retrieved": [
+          "sentinel-2-overview.pdf p1",
+          "landsat-8-overview.pdf p1",
+          "sentinel-2-overview.pdf p3"
+        ]
+      },
+      {
+        "question": "What is the battery life of the Aurora X100?",
+        "type": "adjacent",
+        "top_relevance": 1.1545066833496094,
+        "retrieved": [
+          "aurora-x100-manual.pdf p2",
+          "aurora-x100-manual.pdf p4",
+          "aurora-x200-manual.pdf p1"
+        ]
+      },
+      {
+        "question": "How many days of bereavement leave are employees entitled to?",
+        "type": "adjacent",
+        "top_relevance": 0.959013044834137,
+        "retrieved": [
+          "leave-policy-2026.pdf p2",
+          "leave-policy-2026.pdf p3",
+          "jal-sanrakshan-yojana.txt p1"
+        ]
+      },
+      {
+        "question": "What is the price of the Aurora X200?",
+        "type": "adjacent",
+        "top_relevance": 1.7217110395431519,
+        "retrieved": [
+          "aurora-x200-manual.pdf p1",
+          "aurora-x200-manual.pdf p3",
+          "aurora-x100-manual.pdf p4"
+        ]
+      },
+      {
+        "question": "What rocket launched Sentinel-2A?",
+        "type": "adjacent",
+        "top_relevance": 3.953944444656372,
+        "retrieved": [
+          "sentinel-2-overview.pdf p1",
+          "sentinel-2-overview.pdf p3",
+          "landsat-8-overview.pdf p2"
+        ]
+      },
+      {
+        "question": "Does the leave policy allow unpaid sabbaticals?",
+        "type": "adjacent",
+        "top_relevance": -2.6331663131713867,
+        "retrieved": [
+          "leave-policy-2026.pdf p2",
+          "leave-policy-2026.pdf p3",
+          "jal-sanrakshan-yojana.txt p1"
+        ]
+      },
+      {
+        "question": "How much does Aurora Care Plus cost per year?",
+        "type": "adjacent",
+        "top_relevance": 0.818431556224823,
+        "retrieved": [
+          "aurora-x200-manual.pdf p3",
+          "jal-sanrakshan-yojana.txt p1",
+          "leave-policy-2026.pdf p2"
+        ]
+      }
+    ]
+  }
+}

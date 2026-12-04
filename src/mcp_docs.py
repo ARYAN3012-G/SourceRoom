@@ -35,6 +35,11 @@ MAX_SERVERS = 6          # configured
 MAX_SERVERS_PER_REQUEST = 2
 DEADLINE_GRACE = 0.25    # seconds allowed for result hand-off after the total budget
 QUERY = '{query}'
+# Public documentation results are shared across visitors for a short time: the
+# cache key holds only the server, its tool arguments and the search query, so
+# nothing from a user's workspace or identity can be served to someone else.
+CACHE_TTL = float(os.getenv('MCP_CACHE_SECONDS', '600'))
+CACHE_SIZE = 256
 
 # Tool-name words that indicate mutation, execution or open-ended URL fetching.
 # A configured tool containing any of them is refused even if an admin lists it.
@@ -413,8 +418,40 @@ def _contains(exc, kind):
     return any(_contains(e, kind) for e in getattr(exc, 'exceptions', ()))
 
 
+_CACHE = {}
+_CACHE_LOCK = threading.Lock()
+
+
+def _cache_key(server, queries):
+    spec = [server.id, server.url, repr(server.search), repr(server.fetch), sorted(q.casefold() for q in queries)]
+    return hashlib.sha256(json.dumps(spec).encode()).hexdigest()
+
+
+def _cache_get(key):
+    with _CACHE_LOCK:
+        hit = _CACHE.get(key)
+        if hit and time.monotonic() - hit[0] < CACHE_TTL:
+            return [dict(item) for item in hit[1]]
+        _CACHE.pop(key, None)
+    return None
+
+
+def _cache_put(key, items):
+    if CACHE_TTL <= 0:
+        return
+    with _CACHE_LOCK:
+        _CACHE[key] = (time.monotonic(), [dict(item) for item in items])
+        while len(_CACHE) > CACHE_SIZE:
+            _CACHE.pop(next(iter(_CACHE)))
+
+
+def clear_cache():
+    with _CACHE_LOCK:
+        _CACHE.clear()
+
+
 def disabled_result():
-    return {'status': 'disabled', 'evidence': [], 'calls': 0, 'ms': 0, 'notice': '', 'servers': {}}
+    return {'status': 'disabled', 'evidence': [], 'calls': 0, 'ms': 0, 'notice': '', 'servers': {}, 'cached': []}
 
 
 def choose_servers(cfg, requested=None):
@@ -450,10 +487,23 @@ def search(queries, config=None, server_ids=None):
             assignments[server.id].append(query)
     budget = Budget(cfg)
     started = time.perf_counter()
-    workers = {}
+    workers, cached = {}, {}
     for server in servers:
         state = {'results': [], 'stats': {'calls': 0, 'failed': 0, 'refused': []}, 'error': None,
-                 'done': threading.Event()}
+                 'done': threading.Event(), 'key': _cache_key(server, assignments[server.id])}
+        hit = _cache_get(state['key'])
+        if hit is not None:
+            # A cached lookup costs no tool call but still counts toward the size budget.
+            for item in hit:
+                size = budget.take_chars(len(item['excerpt']))
+                if size <= 0:
+                    break
+                state['results'].append({**item, 'excerpt': item['excerpt'][:size],
+                                         'truncated': item['truncated'] or size < len(item['excerpt'])})
+            state['cached'] = True
+            state['done'].set()
+            workers[server.id] = state
+            continue
 
         def worker(server=server, state=state):
             try:
@@ -482,6 +532,8 @@ def search(queries, config=None, server_ids=None):
             status = 'timeout' if _contains(state['error'], TimeoutError) else 'unavailable'
         else:
             status = 'ok' if items else 'no_results'
+            if not state.get('cached') and items and not state['stats']['failed']:
+                _cache_put(state['key'], items)
         if status in ('timeout', 'unavailable'):
             # Type name only: exception text may contain URLs or server-provided data.
             log.warning('MCP server %s %s (%s)', server.id, status,
@@ -492,6 +544,7 @@ def search(queries, config=None, server_ids=None):
         evidence += items
     return {'status': _overall(statuses), 'evidence': evidence, 'calls': calls,
             'ms': round((time.perf_counter() - started) * 1000), 'servers': statuses,
+            'cached': sorted(i for i, st in workers.items() if st.get('cached')),
             'notice': _notice(servers, statuses, refused)}
 
 

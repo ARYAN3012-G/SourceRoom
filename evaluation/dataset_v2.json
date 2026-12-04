@@ -1,0 +1,469 @@
+{
+ "note": "Synthetic but realistic multi-page corpus with near-duplicate distractors (two router models, two satellites), multilingual and cross-lingual questions, unanswerable questions (off-topic and topic-adjacent) and follow-ups. Expected evidence is (document, page).",
+ "documents": {
+  "aurora-x100-manual.pdf": [
+   "# Aurora X100 Router — Quick Start\nThank you for choosing the Aurora X100 dual-band router. Connect the yellow WAN port to your modem with the supplied Ethernet cable, then plug in the 12 V power adapter. The power LED blinks amber while the router boots and turns solid white after about 90 seconds. Open http://192.168.8.1 in a browser and sign in with the password printed on the label under the router. The setup wizard asks for your internet connection type (DHCP, PPPoE or static IP) and a new administrator password of at least 10 characters.",
+   "# Wireless Specifications\nThe X100 supports Wi-Fi 6 (802.11ax) on 2.4 GHz and 5 GHz. The 2.4 GHz band reaches up to 574 Mbps and the 5 GHz band up to 1201 Mbps, for a combined rate of AX1800. It has four internal antennas and supports up to 64 connected devices. WPA3-Personal is enabled by default; WPA2 compatibility mode can be turned on for older devices. Band steering is off by default on the X100 and can be enabled under Wireless > Advanced.",
+   "# Troubleshooting\nIf the internet LED is red, restart the modem first, wait two minutes, then restart the router. To factory reset the X100, hold the recessed RESET button for 10 seconds until all LEDs flash; settings are erased and the default password on the label is restored. Slow Wi-Fi is often caused by channel congestion: switch the 2.4 GHz channel to 1, 6 or 11. Firmware updates are checked automatically every night at 03:00 local time.",
+   "# Warranty and Support\nThe Aurora X100 is covered by a 2-year limited hardware warranty from the date of purchase. The warranty does not cover damage from power surges, liquids or unauthorized firmware. To file a claim, keep your proof of purchase and contact support at support.aurora.example with the serial number from the label. Replacement units are shipped within 5 business days after the faulty unit is received."
+  ],
+  "aurora-x200-manual.pdf": [
+   "# Aurora X200 Mesh Router — Quick Start\nThe Aurora X200 is a tri-band mesh router. Connect the blue WAN port to your modem and plug in the 19 V power adapter. The status ring pulses blue during boot and turns solid green after about 2 minutes. Install the Aurora Home app, or open http://192.168.50.1, and follow the setup wizard. The X200 requires an administrator password of at least 12 characters.",
+   "# Wireless Specifications\nThe X200 supports Wi-Fi 6E with three bands: 2.4 GHz (up to 574 Mbps), 5 GHz (up to 2402 Mbps) and 6 GHz (up to 2402 Mbps), for a combined AXE5400 rate. It supports up to 200 connected devices and up to 7 mesh satellites. Band steering is on by default on the X200. The 6 GHz band requires WPA3; older WPA2-only devices can join only the 2.4 GHz and 5 GHz bands.",
+   "# Troubleshooting and Warranty\nTo factory reset the X200, press and hold the reset pin for 15 seconds until the ring flashes red. If a mesh satellite shows an orange ring, move it closer to the main router. The X200 has a 3-year limited warranty, and Aurora Care Plus extends coverage to 5 years for an annual fee."
+  ],
+  "leave-policy-2026.pdf": [
+   "# Leave Policy 2026 — Scope\nThis policy applies to all full-time and part-time employees of Northwind Labs from 1 January 2026. Part-time employees receive leave pro rata to their contracted hours. Leave requests are submitted in the HR portal at least 10 working days in advance, except for sick leave and emergencies.",
+   "# Annual Leave\nFull-time employees receive 24 days of paid annual leave per calendar year, in addition to public holidays. Employees with more than five years of continuous service receive 2 additional days. Up to 5 unused days may be carried over to the next year; carried-over days expire on 31 March. Leave cannot be paid out except when employment ends.",
+   "# Sick Leave\nEmployees receive up to 12 days of paid sick leave per year. A medical certificate is required for absences longer than 3 consecutive working days. Sick leave does not carry over. Employees should inform their manager before 10:00 on the first day of absence.",
+   "# Parental Leave\nBirth parents receive 26 weeks of paid parental leave. Non-birth parents, including adoptive parents, receive 12 weeks of paid leave, which may be taken in up to three blocks within the first year. Employees must have completed 6 months of service to be eligible for paid parental leave."
+  ],
+  "sentinel-2-overview.pdf": [
+   "# Sentinel-2 Mission Overview\nSentinel-2 is a European Space Agency Earth-observation mission within the Copernicus programme. It consists of twin satellites, Sentinel-2A (launched June 2015) and Sentinel-2B (launched March 2017), flying in the same sun-synchronous orbit at 786 km altitude, phased 180 degrees apart.",
+   "# Instrument and Bands\nEach satellite carries the MultiSpectral Instrument (MSI), which measures 13 spectral bands from visible and near-infrared to short-wave infrared. Four bands have 10 m spatial resolution, six bands have 20 m and three atmospheric bands have 60 m. The swath width is 290 km.",
+   "# Revisit and Applications\nWith both satellites, Sentinel-2 revisits the same point at the equator every 5 days, and more often at higher latitudes. Data are free and open. Typical applications include crop monitoring, forest mapping, water quality, and land-cover change detection. The red-edge bands are particularly useful for estimating vegetation chlorophyll content."
+  ],
+  "landsat-8-overview.pdf": [
+   "# Landsat 8 Overview\nLandsat 8 is a joint NASA and USGS mission launched in February 2013. It orbits at 705 km altitude in a sun-synchronous orbit and revisits each location every 16 days. Together with Landsat 9, the combined revisit is 8 days.",
+   "# Sensors\nLandsat 8 carries the Operational Land Imager (OLI) with 9 spectral bands and the Thermal Infrared Sensor (TIRS) with 2 thermal bands. Most OLI bands have 30 m resolution, the panchromatic band has 15 m, and the thermal bands are collected at 100 m. The scene size is about 185 km by 180 km."
+  ],
+  "jal-sanrakshan-yojana.txt": [
+   "# जल संरक्षण योजना 2026\nइस योजना के अंतर्गत गाँवों में वर्षा जल संचयन के लिए तालाब और चेक डैम बनाए जाएँगे। प्रत्येक पंचायत को अधिकतम 15 लाख रुपये का अनुदान मिलेगा। आवेदन 30 जून 2026 तक जिला कार्यालय में जमा करने होंगे। किसानों को ड्रिप सिंचाई उपकरण पर 60 प्रतिशत सब्सिडी दी जाएगी। योजना की निगरानी जिला जल समिति हर तीन महीने में करेगी।"
+  ],
+  "guia-cafe.txt": [
+   "# Guía de preparación de café\nPara una cafetera de filtro, use 60 gramos de café molido por cada litro de agua. La temperatura ideal del agua está entre 92 y 96 grados Celsius. El tiempo de extracción recomendado es de 4 minutos para la prensa francesa. Para el espresso, la molienda debe ser fina y la extracción debe durar entre 25 y 30 segundos. Guarde el café en grano en un recipiente hermético, lejos de la luz y la humedad."
+  ]
+ },
+ "questions": [
+  {
+   "question": "What is the default IP address to open the X100 setup page?",
+   "language": "en",
+   "sources": [
+    [
+     "aurora-x100-manual.pdf",
+     1
+    ]
+   ]
+  },
+  {
+   "question": "How long does the X100 take to boot?",
+   "language": "en",
+   "sources": [
+    [
+     "aurora-x100-manual.pdf",
+     1
+    ]
+   ]
+  },
+  {
+   "question": "What is the maximum speed of the X100 on the 5 GHz band?",
+   "language": "en",
+   "sources": [
+    [
+     "aurora-x100-manual.pdf",
+     2
+    ]
+   ]
+  },
+  {
+   "question": "How many devices can connect to the Aurora X100?",
+   "language": "en",
+   "sources": [
+    [
+     "aurora-x100-manual.pdf",
+     2
+    ]
+   ]
+  },
+  {
+   "question": "Is band steering enabled by default on the X100?",
+   "language": "en",
+   "sources": [
+    [
+     "aurora-x100-manual.pdf",
+     2
+    ]
+   ]
+  },
+  {
+   "question": "How do I factory reset the X100?",
+   "language": "en",
+   "sources": [
+    [
+     "aurora-x100-manual.pdf",
+     3
+    ]
+   ]
+  },
+  {
+   "question": "When does the X100 check for firmware updates?",
+   "language": "en",
+   "sources": [
+    [
+     "aurora-x100-manual.pdf",
+     3
+    ]
+   ]
+  },
+  {
+   "question": "How long is the X100 warranty?",
+   "language": "en",
+   "sources": [
+    [
+     "aurora-x100-manual.pdf",
+     4
+    ]
+   ]
+  },
+  {
+   "question": "Does the X100 warranty cover power surge damage?",
+   "language": "en",
+   "sources": [
+    [
+     "aurora-x100-manual.pdf",
+     4
+    ]
+   ]
+  },
+  {
+   "question": "How many mesh satellites does the X200 support?",
+   "language": "en",
+   "sources": [
+    [
+     "aurora-x200-manual.pdf",
+     2
+    ]
+   ]
+  },
+  {
+   "question": "What Wi-Fi standard does the X200 use?",
+   "language": "en",
+   "sources": [
+    [
+     "aurora-x200-manual.pdf",
+     2
+    ]
+   ]
+  },
+  {
+   "question": "How long do I hold the reset pin on the X200?",
+   "language": "en",
+   "sources": [
+    [
+     "aurora-x200-manual.pdf",
+     3
+    ]
+   ]
+  },
+  {
+   "question": "What does an orange ring on a mesh satellite mean?",
+   "language": "en",
+   "sources": [
+    [
+     "aurora-x200-manual.pdf",
+     3
+    ]
+   ]
+  },
+  {
+   "question": "How many days of annual leave do full-time employees get?",
+   "language": "en",
+   "sources": [
+    [
+     "leave-policy-2026.pdf",
+     2
+    ]
+   ]
+  },
+  {
+   "question": "How many unused leave days can be carried over, and when do they expire?",
+   "language": "en",
+   "sources": [
+    [
+     "leave-policy-2026.pdf",
+     2
+    ]
+   ]
+  },
+  {
+   "question": "When is a medical certificate required for sick leave?",
+   "language": "en",
+   "sources": [
+    [
+     "leave-policy-2026.pdf",
+     3
+    ]
+   ]
+  },
+  {
+   "question": "How much parental leave do adoptive parents receive?",
+   "language": "en",
+   "sources": [
+    [
+     "leave-policy-2026.pdf",
+     4
+    ]
+   ]
+  },
+  {
+   "question": "How far in advance must leave be requested?",
+   "language": "en",
+   "sources": [
+    [
+     "leave-policy-2026.pdf",
+     1
+    ]
+   ]
+  },
+  {
+   "question": "Who is eligible for paid parental leave?",
+   "language": "en",
+   "sources": [
+    [
+     "leave-policy-2026.pdf",
+     4
+    ]
+   ]
+  },
+  {
+   "question": "How many spectral bands does Sentinel-2 measure?",
+   "language": "en",
+   "sources": [
+    [
+     "sentinel-2-overview.pdf",
+     2
+    ]
+   ]
+  },
+  {
+   "question": "What is the swath width of Sentinel-2?",
+   "language": "en",
+   "sources": [
+    [
+     "sentinel-2-overview.pdf",
+     2
+    ]
+   ]
+  },
+  {
+   "question": "How often does Sentinel-2 revisit the equator?",
+   "language": "en",
+   "sources": [
+    [
+     "sentinel-2-overview.pdf",
+     3
+    ]
+   ]
+  },
+  {
+   "question": "When was Sentinel-2B launched?",
+   "language": "en",
+   "sources": [
+    [
+     "sentinel-2-overview.pdf",
+     1
+    ]
+   ]
+  },
+  {
+   "question": "Which Sentinel-2 bands help estimate chlorophyll?",
+   "language": "en",
+   "sources": [
+    [
+     "sentinel-2-overview.pdf",
+     3
+    ]
+   ]
+  },
+  {
+   "question": "What is the thermal band resolution of Landsat 8?",
+   "language": "en",
+   "sources": [
+    [
+     "landsat-8-overview.pdf",
+     2
+    ]
+   ]
+  },
+  {
+   "question": "What is the revisit time of Landsat 8?",
+   "language": "en",
+   "sources": [
+    [
+     "landsat-8-overview.pdf",
+     1
+    ]
+   ]
+  },
+  {
+   "question": "प्रत्येक पंचायत को कितना अनुदान मिलेगा?",
+   "language": "hi",
+   "sources": [
+    [
+     "jal-sanrakshan-yojana.txt",
+     1
+    ]
+   ]
+  },
+  {
+   "question": "ड्रिप सिंचाई पर कितनी सब्सिडी है?",
+   "language": "hi",
+   "sources": [
+    [
+     "jal-sanrakshan-yojana.txt",
+     1
+    ]
+   ]
+  },
+  {
+   "question": "¿Cuál es la temperatura ideal del agua para el café?",
+   "language": "es",
+   "sources": [
+    [
+     "guia-cafe.txt",
+     1
+    ]
+   ]
+  },
+  {
+   "question": "How long should an espresso extraction take?",
+   "language": "en-cross",
+   "sources": [
+    [
+     "guia-cafe.txt",
+     1
+    ]
+   ]
+  },
+  {
+   "question": "Sentinel-2 में कितने स्पेक्ट्रल बैंड हैं?",
+   "language": "hi-cross",
+   "sources": [
+    [
+     "sentinel-2-overview.pdf",
+     2
+    ]
+   ]
+  }
+ ],
+ "unanswerable": [
+  {
+   "question": "Who won the 2022 FIFA World Cup?",
+   "type": "off-topic"
+  },
+  {
+   "question": "Give me a recipe for chocolate chip cookies.",
+   "type": "off-topic"
+  },
+  {
+   "question": "What is the capital of Australia?",
+   "type": "off-topic"
+  },
+  {
+   "question": "Explain how a transformer neural network works.",
+   "type": "off-topic"
+  },
+  {
+   "question": "What's the weather in Mumbai tomorrow?",
+   "type": "off-topic"
+  },
+  {
+   "question": "Write a Python function to reverse a linked list.",
+   "type": "off-topic"
+  },
+  {
+   "question": "मुझे क्रिकेट के नियम समझाइए।",
+   "type": "off-topic"
+  },
+  {
+   "question": "¿Quién escribió Cien años de soledad?",
+   "type": "off-topic"
+  },
+  {
+   "question": "What is the battery life of the Aurora X100?",
+   "type": "adjacent"
+  },
+  {
+   "question": "How many days of bereavement leave are employees entitled to?",
+   "type": "adjacent"
+  },
+  {
+   "question": "What is the price of the Aurora X200?",
+   "type": "adjacent"
+  },
+  {
+   "question": "What rocket launched Sentinel-2A?",
+   "type": "adjacent"
+  },
+  {
+   "question": "Does the leave policy allow unpaid sabbaticals?",
+   "type": "adjacent"
+  },
+  {
+   "question": "How much does Aurora Care Plus cost per year?",
+   "type": "adjacent"
+  }
+ ],
+ "followups": [
+  {
+   "history": "How do I factory reset the X100?",
+   "question": "And on the X200?",
+   "sources": [
+    [
+     "aurora-x200-manual.pdf",
+     3
+    ]
+   ]
+  },
+  {
+   "history": "How many days of annual leave do full-time employees get?",
+   "question": "What about sick leave?",
+   "sources": [
+    [
+     "leave-policy-2026.pdf",
+     3
+    ]
+   ]
+  },
+  {
+   "history": "How often does Sentinel-2 revisit the equator?",
+   "question": "And Landsat 8?",
+   "sources": [
+    [
+     "landsat-8-overview.pdf",
+     1
+    ]
+   ]
+  },
+  {
+   "history": "What is the X100 warranty?",
+   "question": "Does it cover liquid damage?",
+   "sources": [
+    [
+     "aurora-x100-manual.pdf",
+     4
+    ]
+   ]
+  },
+  {
+   "history": "How many spectral bands does Sentinel-2 measure?",
+   "question": "What resolution do they have?",
+   "sources": [
+    [
+     "sentinel-2-overview.pdf",
+     2
+    ]
+   ]
+  },
+  {
+   "history": "How much parental leave do birth parents get?",
+   "question": "How long must I have worked to qualify?",
+   "sources": [
+    [
+     "leave-policy-2026.pdf",
+     4
+    ]
+   ]
+  }
+ ]
+}

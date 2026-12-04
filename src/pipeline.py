@@ -24,12 +24,34 @@ def invalidate(sid):
             del CACHE[key]
 
 
+NOT_FOUND = ("I couldn't find this in your selected sources. The closest passages are listed under "
+             "Retrieved evidence. Try rephrasing, selecting other sources, or use Chat for general knowledge.")
+
+
 def evidence_docs(store, sid, rows):
     return [{'citation': f'S{i+1}', 'id': row['id'], 'source': row['source'],
              'name': row['name'], 'page': row['page'], 'kind': row['kind'],
              'url': row['url'], 'excerpt': row['text'],
-             'preview': f"/api/sources/{row['source']}/file#page={row['page']}"}
+             'preview': f"/api/sources/{row['source']}/file#page={row['page']}",
+             **({'highlight': f"/api/sources/{row['source']}/highlight?chunk={row['id']}"} if row['kind'] == 'pdf' else {}),
+             **({'relevance': round(row['rerank_score'], 3)} if 'rerank_score' in row else {})}
             for i, row in enumerate(rows)]
+
+
+def prompt_evidence(evidence, rows):
+    """Evidence for the model: neighbouring text is added for context but kept
+    out of what the browser stores and displays."""
+    extra = {f'S{i+1}': row for i, row in enumerate(rows)}
+    items = []
+    for item in evidence:
+        item = {k: v for k, v in item.items() if k not in ('preview', 'highlight', 'relevance')}
+        row = extra.get(item['citation'])
+        if row and row.get('before'):
+            item['text_before'] = row['before']
+        if row and row.get('after'):
+            item['text_after'] = row['after']
+        items.append(item)
+    return items
 
 
 def external_docs(items, start):
@@ -191,12 +213,29 @@ def answer(store, sid, request):
             raise ValueError((external['notice'] or 'The documentation server found nothing relevant.') + ' No uploaded source evidence was available either.')
         raise ValueError('Select at least one processed source before asking a question.')
     evidence = evidence_docs(store, sid, rows) + external_docs(external['evidence'], len(rows))
+    top = max((r['rerank_score'] for r in rows if 'rerank_score' in r), default=None)
+    details['top_relevance'] = None if top is None else round(top, 3)
     if mcp_future:
-        route += f" + MCP docs ({external['calls']} call{'s' if external['calls'] != 1 else ''}, {external['status']})"
+        route += f" + MCP docs ({external['calls']} call{'s' if external['calls'] != 1 else ''}, {external['status']}"
+        route += (', cached' if external.get('cached') else '') + ')'
     yield {'type': 'evidence', 'sources': evidence}
+    threshold = settings.min_relevance
+    if threshold is not None and top is not None and top < threshold and not external['evidence']:
+        # Every reranked passage is below the calibrated relevance cutoff: say so
+        # instead of letting the model stretch weak evidence (and spend quota).
+        result = {'answer': NOT_FOUND, 'sources': [], 'retrieved': evidence, 'external_notice': external['notice'],
+                  'preferences': request.model_dump(exclude={'question', 'conversation_id'}),
+                  'citation_warning': '', 'not_found': True,
+                  'metrics': {'retrieval_ms': retrieval_ms, 'first_token_ms': None,
+                              'total_ms': round((time.perf_counter()-started)*1000), 'cached': False,
+                              'route': route + ' · no passage passed the relevance check', **details}}
+        yield {'type': 'token', 'text': NOT_FOUND}
+        store.exchange(sid, request.question, NOT_FOUND, {k: v for k, v in result.items() if k != 'answer'}, cid)
+        yield {'type': 'done', **result}
+        return
     yield {'type': 'status', 'text': 'Writing an answer from the retrieved evidence…'}
     payload = {'response_language': request.language, 'question': request.question,
-               'conversation': history_text, 'EVIDENCE': evidence}
+               'conversation': history_text, 'EVIDENCE': prompt_evidence(evidence, rows)}
     if request.mode == 'research' and external['notice']:
         payload['external_search_status'] = external['notice']
     prompt = json.dumps(payload, ensure_ascii=False)
@@ -227,7 +266,7 @@ def answer(store, sid, request):
               'metrics': {'retrieval_ms': retrieval_ms, 'first_token_ms': first_ms,
                           'total_ms': round((time.perf_counter()-started)*1000), 'cached': False,
                           'route': route, **details,
-                          **({'mcp': {k: external[k] for k in ('status', 'calls', 'ms', 'servers')}} if mcp_future else {})},
+                          **({'mcp': {k: external.get(k) for k in ('status', 'calls', 'ms', 'servers', 'cached')}} if mcp_future else {})},
               'external_notice': external['notice'],
               'citation_warning': 'Some generated citation IDs were invalid.' if invalid else
                   ('No explicit citations were returned; inspect retrieved evidence.' if not cited else '')}
