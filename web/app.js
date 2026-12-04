@@ -384,7 +384,8 @@ function addActions(box, data, view) {
   const text = data.answer || data.content || '';
   if (box.classList.contains('assistant')) {
     const copy = actionButton('Copy', '⧉', () => copyText(copy, text));
-    bar.append(copy, actionButton('Listen', '♪', () => speakText(text)));
+    const listen = actionButton('Read aloud', '🔊', () => speakText(listen, text));
+    bar.append(copy, listen);
   }
   if (view === mainView && box.dataset.messageId) {
     bar.append(actionButton('Reply in thread', '💬', () => startThread(Number(box.dataset.messageId), '')));
@@ -956,26 +957,97 @@ async function ask(view) {
 // Voice
 // ---------------------------------------------------------------------------
 
-function speakText(text) {
-  if (!('speechSynthesis' in window)) {
-    notice('This browser does not support text-to-speech.', true);
-    return;
-  }
-  speechSynthesis.cancel();
-  const lang = $('voice-language').value.trim() || 'en-US';
+// Chrome fills the voice list asynchronously; wait briefly for it.
+function loadVoices() {
   const voices = speechSynthesis.getVoices();
-  const voice = voices.find(v => v.lang.toLowerCase() === lang.toLowerCase()) || voices.find(v => v.lang.split('-')[0] === lang.split('-')[0]);
-  if (!voice) {
-    notice(`No installed voice found for ${lang}. Choose a supported voice language.`, true);
+  if (voices.length) return Promise.resolve(voices);
+  return new Promise(resolve => {
+    const done = () => resolve(speechSynthesis.getVoices());
+    speechSynthesis.addEventListener('voiceschanged', done, {once: true});
+    setTimeout(done, 1500);
+  });
+}
+
+// The answer's script decides the voice language (a Telugu answer gets a Telugu
+// voice); otherwise the Voice language preference or the browser language is used.
+const SCRIPT_LANGS = [
+  [/[\u0900-\u097F]/, 'hi-IN'], [/[\u0C00-\u0C7F]/, 'te-IN'], [/[\u0B80-\u0BFF]/, 'ta-IN'],
+  [/[\u0980-\u09FF]/, 'bn-IN'], [/[\u0600-\u06FF]/, 'ar'], [/[\u3040-\u30FF]/, 'ja-JP'],
+  [/[\u4E00-\u9FFF]/, 'zh-CN'], [/[\uAC00-\uD7AF]/, 'ko-KR'], [/[\u0400-\u04FF]/, 'ru-RU'],
+];
+
+function speechLanguage(text) {
+  for (const [pattern, lang] of SCRIPT_LANGS) if (pattern.test(text)) return lang;
+  return $('voice-language').value.trim() || navigator.language || 'en-US';
+}
+
+function pickVoice(voices, lang) {
+  const want = lang.toLowerCase();
+  const base = want.split('-')[0];
+  return voices.find(v => v.lang.toLowerCase().replace('_', '-') === want)
+    || voices.find(v => v.lang.toLowerCase().split(/[-_]/)[0] === base)
+    || null;
+}
+
+// Long text is spoken in sentence-sized pieces (Chrome stops long utterances early).
+function speechPieces(text) {
+  const pieces = [];
+  for (const sentence of text.match(/[^.!?।\n]+[.!?।]*\s*/g) || [text]) {
+    const last = pieces.length - 1;
+    if (last >= 0 && pieces[last].length + sentence.length < 220) pieces[last] += sentence;
+    else pieces.push(sentence);
+  }
+  return pieces.map(p => p.trim()).filter(Boolean);
+}
+
+let speakingButton = null;
+
+function setSpeaking(button, on) {
+  if (!button) return;
+  button.querySelector('.action-icon').textContent = on ? '■' : '🔊';
+  button.lastChild.textContent = on ? 'Stop' : 'Read aloud';
+  button.setAttribute('aria-label', on ? 'Stop reading' : 'Read aloud');
+  button.classList.toggle('speaking', on);
+}
+
+async function speakText(button, text) {
+  if (!('speechSynthesis' in window)) {
+    notice('This browser does not support reading aloud.', true);
     return;
   }
+  const wasThis = speakingButton === button;
+  speechSynthesis.cancel();
+  setSpeaking(speakingButton, false);
+  speakingButton = null;
+  if (wasThis) return;  // second click stops
   // Read the words, not the Markdown symbols or citation IDs.
-  const spoken = text.replace(/\[S\d+\]/g, '').replace(/```[\s\S]*?```/g, ' code block ').replace(/[#*_`>|]/g, '');
-  const utterance = new SpeechSynthesisUtterance(spoken);
-  utterance.lang = lang;
-  utterance.voice = voice;
-  speechSynthesis.speak(utterance);
-  notice('Playing answer. Click Listen again to restart.');
+  const spoken = text.replace(/\[S\d+\]|\[unverified citation\]/g, '').replace(/```[\s\S]*?```/g, ' code block ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[#*_`>|~]/g, '').replace(/^\s*-{3,}\s*$/gm, '');
+  const lang = speechLanguage(spoken);
+  const voice = pickVoice(await loadVoices(), lang);
+  if (!voice && !lang.toLowerCase().startsWith((navigator.language || 'en').slice(0, 2).toLowerCase())) {
+    notice(`No ${lang} voice is installed in this browser, so the default voice is used.`);
+  }
+  const pieces = speechPieces(spoken);
+  speakingButton = button;
+  setSpeaking(button, true);
+  pieces.forEach((piece, index) => {
+    const utterance = new SpeechSynthesisUtterance(piece);
+    utterance.lang = voice ? voice.lang : lang;
+    if (voice) utterance.voice = voice;
+    if (index === pieces.length - 1) {
+      utterance.onend = () => {
+        if (speakingButton === button) { setSpeaking(button, false); speakingButton = null; }
+      };
+    }
+    utterance.onerror = e => {
+      if (e.error === 'canceled' || e.error === 'interrupted') return;
+      setSpeaking(button, false);
+      speakingButton = null;
+      notice('Reading aloud failed in this browser. Try Chrome or Edge.', true);
+    };
+    speechSynthesis.speak(utterance);
+  });
 }
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1147,9 +1219,14 @@ $('rename-form').onsubmit = async e => {
 // code, a new visitor is asked for it once; the session cookie remembers them.
 async function openSession(health) {
   try {
-    await api('/api/session', {method: 'POST'});
+    const session = await (await api('/api/session', {method: 'POST'})).json();
+    showAccount(session, health);
     return;
   } catch (e) {
+    if (/sign in/i.test(e.message)) {
+      window.location.replace('/login');
+      return new Promise(() => {});
+    }
     if (!health.access_code_required) throw e;
   }
   await new Promise(resolve => {
@@ -1174,6 +1251,37 @@ async function openSession(health) {
     $('access-code').focus();
   });
 }
+
+// Sidebar account block: who is signed in, how long chats are kept, sign out/delete.
+function showAccount(session, health) {
+  const user = session.user;
+  $('account-name').textContent = user ? user.name : 'Guest';
+  $('account-detail').textContent = user ? user.email : 'Guest workspace';
+  $('account-avatar').textContent = (user ? user.name : 'Guest').trim().charAt(0).toUpperCase() || 'G';
+  $('retention').textContent = user ? 'Your chats are saved to your account.' : `Guest chats are kept for ${session.retention_days} days.`;
+  $('account-signout').hidden = !user;
+  $('account-delete').hidden = !user;
+  $('account-signin').hidden = Boolean(user) || !health.google_enabled;
+}
+
+$('account-signout').addEventListener('click', async () => {
+  await fetch('/auth/logout', {method: 'POST'}).catch(() => {});
+  window.location.href = '/';
+});
+
+$('account-delete').addEventListener('click', async () => {
+  if (!confirm('Delete your account? This permanently removes your chats, threads and files. This cannot be undone.')) return;
+  try {
+    await api('/api/account', {method: 'DELETE'});
+    window.location.href = '/';
+  } catch (e) {
+    notice(e.message, true);
+  }
+});
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('#account')) $('account').open = false;
+});
 
 function setConnection(text, state) {
   $('connection').textContent = text;

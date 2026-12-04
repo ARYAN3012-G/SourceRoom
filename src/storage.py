@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 import secrets
@@ -14,6 +15,10 @@ def plain_text(text):
     text = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', text)
     text = re.sub(r'[#*_`>|]+', ' ', text)
     return re.sub(r'\s+([.,;:!?])', r'\1', ' '.join(text.split()))
+
+
+def _digest(token):
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
 class Store:
@@ -61,6 +66,21 @@ class Store:
                 if name not in columns:
                     db.execute(f'ALTER TABLE conversations ADD COLUMN {name} {kind}')
             db.execute('CREATE INDEX IF NOT EXISTS conversations_parent ON conversations(parent)')
+            # Accounts: a signed-in user owns one permanent workspace (a session row
+            # that cleanup never expires). Browsers hold a revocable login token,
+            # stored here only as a SHA-256 hash.
+            if 'permanent' not in {row['name'] for row in db.execute('PRAGMA table_info(sessions)')}:
+                db.execute('ALTER TABLE sessions ADD COLUMN permanent INTEGER NOT NULL DEFAULT 0')
+            db.executescript('''
+                CREATE TABLE IF NOT EXISTS users (
+                    id TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT NOT NULL,
+                    session TEXT NOT NULL UNIQUE, created REAL NOT NULL, last_login REAL NOT NULL,
+                    terms_accepted REAL NOT NULL,
+                    FOREIGN KEY(session) REFERENCES sessions(id) ON DELETE CASCADE);
+                CREATE TABLE IF NOT EXISTS logins (
+                    token TEXT PRIMARY KEY, user TEXT NOT NULL, expires REAL NOT NULL,
+                    FOREIGN KEY(user) REFERENCES users(id) ON DELETE CASCADE);
+            ''')
             db.execute("UPDATE sources SET status='error', error='Processing interrupted. Delete and upload again.' WHERE status IN ('queued','processing')")
 
     def connect(self):
@@ -74,13 +94,63 @@ class Store:
         with self.connect() as db:
             return bool(db.execute('SELECT 1 FROM sessions WHERE id=?', (sid,)).fetchone())
 
+    def resolve(self, cookie):
+        """Cookie value -> (workspace id, user or None). Guests' cookie is their workspace id."""
+        if not cookie:
+            return None, None
+        with self.connect() as db:
+            row = db.execute('''SELECT u.id, u.email, u.name, u.session FROM logins l JOIN users u ON u.id=l.user
+                WHERE l.token=? AND l.expires>?''', (_digest(cookie), time.time())).fetchone()
+            if row:
+                return row['session'], {'id': row['id'], 'email': row['email'], 'name': row['name']}
+            if db.execute('SELECT 1 FROM sessions WHERE id=? AND permanent=0', (cookie,)).fetchone():
+                return cookie, None
+        return None, None
+
+    def sign_in(self, google_id, email, name, days=30, max_users=1000):
+        """Create the account on first sign-in; return a new login token."""
+        now = time.time()
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            user = db.execute('SELECT id FROM users WHERE id=?', (google_id,)).fetchone()
+            if user:
+                db.execute('UPDATE users SET email=?, name=?, last_login=? WHERE id=?', (email, name, now, google_id))
+            else:
+                if db.execute('SELECT COUNT(*) FROM users').fetchone()[0] >= max_users:
+                    raise ValueError('SourceRoom has reached its account limit. Please try again later.')
+                sid = secrets.token_urlsafe(32)
+                db.execute('INSERT INTO sessions(id, created, permanent) VALUES (?,?,1)', (sid, now))
+                db.execute('INSERT INTO users VALUES (?,?,?,?,?,?,?)', (google_id, email, name, sid, now, now, now))
+            db.execute('DELETE FROM logins WHERE expires<?', (now,))
+            token = secrets.token_urlsafe(32)
+            db.execute('INSERT INTO logins VALUES (?,?,?)', (_digest(token), google_id, now + days * 86400))
+        return token
+
+    def delete_account(self, user_id):
+        """Remove the user, their workspace, chats, files and logins."""
+        import shutil
+        with self.connect() as db:
+            row = db.execute('SELECT session FROM users WHERE id=?', (user_id,)).fetchone()
+            if not row:
+                return False
+            db.execute('DELETE FROM logins WHERE user=?', (user_id,))
+            db.execute('DELETE FROM sessions WHERE id=?', (row['session'],))  # cascades to everything else
+        path = self.root / 'uploads' / row['session']
+        if path.is_dir():
+            shutil.rmtree(path, ignore_errors=True)
+        return True
+
+    def sign_out(self, cookie):
+        with self.connect() as db:
+            db.execute('DELETE FROM logins WHERE token=?', (_digest(cookie or ''),))
+
     def create_session(self, limit=100):
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
-            if db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0] >= limit:
+            if db.execute('SELECT COUNT(*) FROM sessions WHERE permanent=0').fetchone()[0] >= limit:
                 raise ValueError('Demo session capacity reached. Please try later.')
             sid = secrets.token_urlsafe(32)
-            db.execute('INSERT INTO sessions VALUES (?,?)', (sid, time.time()))
+            db.execute('INSERT INTO sessions(id, created) VALUES (?,?)', (sid, time.time()))
         return sid
 
     def sources(self, sid):
@@ -273,8 +343,9 @@ class Store:
         import shutil
         cutoff = time.time() - days * 86400
         with self.connect() as db:
-            expired = [r[0] for r in db.execute('SELECT id FROM sessions WHERE created<?', (cutoff,))]
-            db.execute('DELETE FROM sessions WHERE created<?', (cutoff,))
+            # Guest workspaces expire; account workspaces are kept.
+            expired = [r[0] for r in db.execute('SELECT id FROM sessions WHERE created<? AND permanent=0', (cutoff,))]
+            db.execute('DELETE FROM sessions WHERE created<? AND permanent=0', (cutoff,))
         for sid in expired:
             path = self.root / 'uploads' / sid
             if path.is_dir():

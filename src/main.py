@@ -12,11 +12,11 @@ from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 import anyio
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import llm, mcp_docs
+from . import auth, llm, mcp_docs
 from .config import settings
 from .ingestion import ingest
 from .pipeline import answer, invalidate
@@ -64,9 +64,12 @@ app.add_middleware(BodyLimitMiddleware, maximum=settings.max_upload + 65536)
 app.middleware('http')(guards)
 
 
+app.include_router(auth.router)
+
+
 def session(request: Request):
-    sid = request.cookies.get('rag_session', '')
-    if not sid or not store.session_exists(sid):
+    sid, _ = store.resolve(request.cookies.get('rag_session', ''))
+    if not sid:
         raise HTTPException(401, 'Session expired. Reload the page.')
     return sid
 
@@ -78,6 +81,7 @@ def health():
             'server_stt': os.getenv('ENABLE_SERVER_STT', 'false').lower() == 'true',
             'embedding_model': settings.embedding_model, 'max_upload_mb': 10,
             'access_code_required': bool(settings.access_code),
+            'google_enabled': auth.google_enabled(),
             # Only an on/off flag and display name; never the server URL or credentials.
             'mcp': {'enabled': mcp_docs.CONFIG.active, 'name': mcp_docs.CONFIG.display_name,
                     'servers': [srv.name for srv in mcp_docs.CONFIG.servers] if mcp_docs.CONFIG.active else []}}
@@ -89,8 +93,12 @@ class SessionInput(BaseModel):
 
 @app.post('/api/session')
 def start_session(request: Request, response: Response, payload: SessionInput | None = None):
-    sid = request.cookies.get('rag_session', '')
-    if not store.session_exists(sid):
+    sid, user = store.resolve(request.cookies.get('rag_session', ''))
+    if user:
+        return {'ok': True, 'retention_days': None, 'user': {'name': user['name'], 'email': user['email']}}
+    if not sid:
+        if not auth.guest_allowed():
+            raise HTTPException(401, 'Sign in with Google to continue.')
         # Existing workspaces keep working; only new ones need the code.
         code = (payload.access_code if payload else '').strip()
         if settings.access_code and not hmac.compare_digest(code.encode(), settings.access_code.encode()):
@@ -102,7 +110,7 @@ def start_session(request: Request, response: Response, payload: SessionInput | 
             raise HTTPException(503, str(exc))
         response.set_cookie('rag_session', sid, httponly=True, secure=settings.secure_cookie,
                             samesite='lax', max_age=settings.session_days * 86400)
-    return {'ok': True, 'retention_days': settings.session_days}
+    return {'ok': True, 'retention_days': settings.session_days, 'user': None}
 
 
 @app.get('/api/sources')
@@ -382,6 +390,42 @@ async def transcribe(file: UploadFile = File(...), language: str = Form('auto'),
 app.mount('/static', StaticFiles(directory=ROOT / 'web'), name='static')
 
 
+PAGES = ROOT / 'web'
+
+
 @app.get('/')
-def index():
-    return FileResponse(ROOT / 'web' / 'index.html')
+def home():
+    return FileResponse(PAGES / 'home.html')
+
+
+@app.get('/app')
+def app_page(request: Request):
+    sid, user = store.resolve(request.cookies.get('rag_session', ''))
+    if not user and not auth.guest_allowed():
+        return RedirectResponse('/login', status_code=303)
+    return FileResponse(PAGES / 'index.html')
+
+
+@app.get('/login')
+def login_page():
+    return FileResponse(PAGES / 'login.html')
+
+
+@app.get('/terms')
+def terms_page():
+    return FileResponse(PAGES / 'terms.html')
+
+
+@app.get('/privacy')
+def privacy_page():
+    return FileResponse(PAGES / 'privacy.html')
+
+
+@app.get('/favicon.ico')
+def favicon():
+    return FileResponse(PAGES / 'favicon.svg', media_type='image/svg+xml')
+
+
+@app.get('/manifest.webmanifest')
+def manifest():
+    return FileResponse(PAGES / 'manifest.webmanifest', media_type='application/manifest+json')

@@ -1,10 +1,11 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101012"><meta name="description" content="A place to think, create, and explore your sources. Multilingual AI conversations with memory.">
 <title>SourceRoom &middot; A little more clarity</title>
-<link rel="stylesheet" href="/static/style.css?v=5"><script defer src="/static/app.js?v=5"></script>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/static/favicon.svg"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/static/style.css?v=6"><script defer src="/static/app.js?v=6"></script>
 </head>
 <body>
 <aside class="sidebar" id="sidebar">
@@ -13,8 +14,18 @@
   <label class="chat-search"><span>&#8981;</span><input id="chat-search" placeholder="Search your chats" aria-label="Search your chats"></label>
   <div class="workspace-label">YOUR CHATS</div>
   <nav id="chat-list" class="chat-list" aria-label="Saved conversations"></nav>
-  <div class="sidebar-footer"><span class="avatar">Y</span><div><strong>Your workspace</strong><p>Chats saved in this browser session</p></div></div>
-  <p class="retention">History is retained for 7 days.</p>
+  <details class="account" id="account">
+    <summary class="sidebar-footer"><span class="avatar" id="account-avatar">G</span><div class="account-text"><strong id="account-name">Guest</strong><p id="account-detail">Guest workspace</p></div><span class="account-caret" aria-hidden="true">&#8942;</span></summary>
+    <div class="account-menu" role="menu">
+      <a href="/" role="menuitem">Home</a>
+      <a href="/terms" role="menuitem">Terms of Service</a>
+      <a href="/privacy" role="menuitem">Privacy Policy</a>
+      <a href="/login" id="account-signin" role="menuitem" hidden>Sign in with Google</a>
+      <button type="button" id="account-signout" role="menuitem" hidden>Sign out</button>
+      <button type="button" id="account-delete" class="danger" role="menuitem" hidden>Delete account</button>
+    </div>
+  </details>
+  <p class="retention" id="retention">Guest chats are kept for 7 days.</p>
 </aside>
 <div id="sidebar-backdrop" class="backdrop" hidden></div>
 <main>

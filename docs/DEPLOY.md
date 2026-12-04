@@ -78,3 +78,15 @@ Cloudflare Zero Trust **Access** can put a real login (for example, a one-time c
 ## Why there are no user accounts (yet)
 
 Each visitor gets an anonymous, cookie-based workspace that lasts 7 days. Accounts would bring cross-device history and per-user connections (Gmail, Google Drive, Notion). They also bring sign-up and login, password or OAuth handling, encrypted token storage, account deletion, and, for Google's restricted scopes, a paid third-party security assessment before public launch. None of that fits a free demo, so it's left out on purpose. If you need private use today, use a private Space or `ACCESS_CODE`.
+
+## Google sign-in (free)
+
+With Google sign-in, every visitor gets their own account and their chats are kept until they delete them. No Google script runs in the page; the server uses the standard OAuth code flow.
+
+1. Open https://console.cloud.google.com/, create a project (free, no billing needed), and configure the **OAuth consent screen** (External; app name SourceRoom; add your email as a test user while the app is in testing).
+2. Under **APIs & Services → Credentials → Create credentials → OAuth client ID**, pick **Web application**.
+3. Add an **Authorised redirect URI**: `https://<your-public-address>/auth/callback`. For local testing, also add `http://127.0.0.1:8000/auth/callback`.
+4. Set these as secrets (Space settings, or `.env` locally): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `PUBLIC_URL=https://<your-public-address>`, and `COOKIE_SECURE=true` when served over HTTPS.
+5. Restart. Once Google is configured, `/app` requires sign-in (set `ALLOW_GUEST=true` to also keep guest access).
+
+Accounts live in the SQLite database under `RAG_DATA_DIR`. **Free hosts wipe local disk on restart** (Hugging Face Spaces free tier, Render free), so for history that is truly permanent the database must live on persistent storage. That is the next step (a free external database).

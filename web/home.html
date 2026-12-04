@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c0b10">
+<meta name="description" content="SourceRoom: chat with your PDFs, Word, PowerPoint, Excel files and images. Every answer links to the exact page it came from.">
+<title>SourceRoom · Answers you can check</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/favicon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/static/site.css?v=1">
+<script defer src="/static/site.js?v=1"></script>
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"><span class="orb one"></span><span class="orb two"></span><span class="orb three"></span></div>
+
+<header class="nav" id="nav">
+  <div class="container nav-inner">
+    <a class="logo" href="/"><img src="/static/favicon.svg" alt="">SourceRoom</a>
+    <nav class="nav-links" id="nav-links" aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#modes">Modes</a>
+      <a href="#how">How it works</a>
+      <a href="/terms">Terms</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="btn btn-ghost btn-small" href="/login" data-signed-out>Sign in</a>
+      <a class="btn btn-primary btn-small" href="/login" data-primary-link>Get started</a>
+      <button class="menu-button" id="menu-button" aria-label="Open menu" aria-expanded="false" aria-controls="nav-links">&#9776;</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="hero container">
+    <span class="badge rise"><span class="dot">✳</span>Free · Multilingual · Cited answers</span>
+    <h1 class="rise d1">Ask your documents.<br><span class="gradient-text">Get answers you can check.</span></h1>
+    <p class="lead rise d2">Upload PDFs, Word, slides, spreadsheets or images. SourceRoom answers in your language, and every claim links to the exact page it came from.</p>
+    <div class="hero-actions rise d3">
+      <a class="btn btn-primary" href="/login" data-primary-link>Get started for free <span aria-hidden="true">→</span></a>
+      <a class="btn btn-ghost" href="#how">See how it works</a>
+    </div>
+    <p class="hero-note rise d3">Sign in with Google. Your chats are saved to your account.</p>
+
+    <div class="preview rise d4" aria-label="Preview of SourceRoom answering a question with a page citation">
+      <div class="window">
+        <div class="window-bar"><span></span><span></span><span></span><em>sourceroom · Warranty questions</em></div>
+        <div class="window-body">
+          <div class="mock-side" aria-hidden="true">
+            <div class="mock-label">YOUR CHATS</div>
+            <span class="mock-chat active">Warranty questions</span>
+            <span class="mock-chat">Lecture notes, week 4</span>
+            <span class="mock-chat">Q3 sales sheet</span>
+            <span class="mock-chat">Trip planning</span>
+          </div>
+          <div class="mock-main">
+            <div class="mock-user"><span id="typed" class="caret">Does the warranty cover power surges?</span></div>
+            <div class="mock-answer" id="mock-answer">
+              <div class="who">✳ SOURCEROOM</div>
+              <div class="line">The warranty lasts <strong>two years</strong> from purchase <span class="cite">S1</span></div>
+              <div class="line">Power-surge damage is <strong>not covered</strong>; it's listed under exclusions <span class="cite">S2</span></div>
+              <div class="line">Keep your receipt to make a claim <span class="cite">S1</span></div>
+            </div>
+          </div>
+          <div class="mock-doc" aria-hidden="true">
+            <div class="mock-label">SOURCE · MANUAL.PDF · PAGE 3</div>
+            <div class="page"><i></i><i class="mid"></i><i class="short"></i><i></i><i class="hl"></i><i class="hl mid"></i><i></i><i class="short"></i><i class="mid"></i><i></i><i class="short"></i></div>
+            <div class="caption">Citations open the page with the passage highlighted.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="marquee" aria-label="Supported formats">
+    <div class="marquee-track">
+      <span>PDF</span><span>Word .docx</span><span>PowerPoint .pptx</span><span>Excel .xlsx</span><span>CSV</span><span>Images</span><span>Web pages</span><span>Text &amp; Markdown</span><span>Voice dictation</span><span>Read aloud</span>
+      <span aria-hidden="true">PDF</span><span aria-hidden="true">Word .docx</span><span aria-hidden="true">PowerPoint .pptx</span><span aria-hidden="true">Excel .xlsx</span><span aria-hidden="true">CSV</span><span aria-hidden="true">Images</span><span aria-hidden="true">Web pages</span><span aria-hidden="true">Text &amp; Markdown</span><span aria-hidden="true">Voice dictation</span><span aria-hidden="true">Read aloud</span>
+    </div>
+  </div>
+
+  <section id="features">
+    <div class="container">
+      <div class="section-head reveal">
+        <div class="eyebrow">Features</div>
+        <h2>Everything you need to understand your files</h2>
+        <p>Built for students, researchers and teams who need answers they can trust.</p>
+      </div>
+      <div class="grid">
+        <div class="card reveal">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></div>
+          <h3>Answers with page citations</h3>
+          <p>Every claim cites its source. Click a citation to open the page with the passage highlighted.</p>
+        </div>
+        <div class="card reveal d1">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/></svg></div>
+          <h3>Threads for side questions</h3>
+          <p>Select any sentence and discuss it in a side thread, without losing your main conversation.</p>
+        </div>
+        <div class="card reveal d2">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+          <h3>Your language</h3>
+          <p>Ask in English, Hindi, Telugu, Tamil, Spanish, Hinglish and more. Answers come back in the same language.</p>
+        </div>
+        <div class="card reveal">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+          <h3>Speak and listen</h3>
+          <p>Dictate your question with the microphone, and have any answer read aloud.</p>
+        </div>
+        <div class="card reveal d1">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></div>
+          <h3>Files, images and links</h3>
+          <p>PDFs, Office documents, spreadsheets, photos of notes and web pages, all in one place.</p>
+        </div>
+        <div class="card reveal d2">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+          <h3>Private by design</h3>
+          <p>Your account is yours alone. No one else can see your files or chats, and you can delete them at any time.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="modes">
+    <div class="container">
+      <div class="section-head reveal">
+        <div class="eyebrow">Three modes</div>
+        <h2>Pick how SourceRoom should answer</h2>
+        <p>Switch modes from the menu next to the message box.</p>
+      </div>
+      <div class="modes">
+        <div class="mode reveal">
+          <span class="tag">Chat</span>
+          <h3>Talk freely</h3>
+          <p>A normal AI conversation. Your files are not used, so you can ask about anything.</p>
+          <p class="example">"Explain recursion with a simple example."</p>
+        </div>
+        <div class="mode reveal d1">
+          <span class="tag">Documents</span>
+          <h3>Answers from your files</h3>
+          <p>Answers come only from the files you uploaded, with a page citation for every claim. If the answer isn't in your files, it says so.</p>
+          <p class="example">"What does chapter 3 say about inflation?"</p>
+        </div>
+        <div class="mode reveal d2">
+          <span class="tag">Research</span>
+          <h3>Dig deeper</h3>
+          <p>Like Documents, but it splits your question into several searches and reads more passages before answering. Best for comparisons and long reports.</p>
+          <p class="example">"Compare the risks listed in both reports."</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="container">
+      <div class="section-head reveal">
+        <div class="eyebrow">How it works</div>
+        <h2>From file to answer in under a minute</h2>
+      </div>
+      <div class="steps">
+        <div class="step reveal"><h3>Sign in with Google</h3><p>One click creates your account. Your chats are saved and waiting the next time you come back.</p></div>
+        <div class="step reveal d1"><h3>Add your sources</h3><p>Drop in files or paste a link. SourceRoom reads them and gets them ready in seconds.</p></div>
+        <div class="step reveal d2"><h3>Ask and verify</h3><p>Ask questions in any language. Click a citation to see the exact passage on the page.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="container">
+      <div class="cta reveal">
+        <h2>Bring clarity to your documents</h2>
+        <p>Free to use. Sign in with Google and start in seconds.</p>
+        <a class="btn btn-primary" href="/login" data-primary-link>Get started for free <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="container footer-inner">
+    <a class="logo" href="/"><img src="/static/favicon.svg" alt="">SourceRoom</a>
+    <nav aria-label="Footer"><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/login">Sign in</a></nav>
+    <span>© <span id="year">2026</span> SourceRoom</span>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "SourceRoom",
+  "short_name": "SourceRoom",
+  "description": "Chat with your documents and get answers with page citations.",
+  "start_url": "/app",
+  "display": "standalone",
+  "background_color": "#101012",
+  "theme_color": "#101012",
+  "icons": [{"src": "/static/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]
+}

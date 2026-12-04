@@ -37,6 +37,16 @@ class Settings:
     # Optional shared code visitors enter once before getting a workspace (free abuse
     # protection for a public demo). Empty means open access.
     access_code: str = os.getenv('ACCESS_CODE', '').strip()
+    # Google sign-in (free OAuth client from Google Cloud Console). When set, each
+    # Google account gets its own permanent workspace. PUBLIC_URL is the address
+    # visitors use, e.g. https://you-sourceroom.hf.space (no trailing slash).
+    google_client_id: str = os.getenv('GOOGLE_CLIENT_ID', '').strip()
+    google_client_secret: str = os.getenv('GOOGLE_CLIENT_SECRET', '').strip()
+    public_url: str = os.getenv('PUBLIC_URL', '').strip().rstrip('/')
+    # Guests (no sign-in) are allowed unless Google sign-in is configured.
+    allow_guest: str = os.getenv('ALLOW_GUEST', '').strip().lower()
+    login_days: int = int(os.getenv('LOGIN_DAYS', '30'))
+    max_users: int = int(os.getenv('MAX_USERS', '1000'))
     max_upload: int = 10 * 1024 * 1024
     max_sources: int = 12
     max_chunks: int = 2500
