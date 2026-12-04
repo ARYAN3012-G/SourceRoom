@@ -599,9 +599,13 @@ h1 {
 .message.user {
   background: linear-gradient(110deg,#34303e,#2c2a32);
   width: fit-content;
-  max-width: 85%;
-  margin-left: auto;
-  border-radius: 20px 20px 5px 20px;
+  max-width: min(85%, 680px);
+  /* Left edge lines up with the 800px reply column. */
+  margin-left: max(0px, calc((100% - 800px) / 2));
+  margin-right: auto;
+  margin-bottom: 40px;
+  position: relative;
+  border-radius: 20px 20px 20px 5px;
   padding: 12px 20px;
 }
 
@@ -1357,9 +1361,15 @@ body:has(#files:focus-visible) #dropzone {
   margin-top: 10px;
 }
 
+/* Hover actions sit just under the bubble, so they take no space inside it. */
 .message.user .message-actions {
-  justify-content: flex-end;
-  margin: 6px -8px -4px 0;
+  position: absolute;
+  top: 100%;
+  left: -6px;
+  margin: 0;
+  padding-top: 2px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
   opacity: 0;
   transition: opacity .15s;
 }
@@ -1484,10 +1494,6 @@ body:has(#files:focus-visible) #dropzone {
   margin-top: 12px;
 }
 
-.message.user .thread-chips {
-  align-items: flex-end;
-}
-
 .thread-chip {
   display: inline-flex;
   align-items: center;
@@ -1539,8 +1545,7 @@ body:has(#files:focus-visible) #dropzone {
 }
 
 .message.user.thread-anchor::before {
-  left: auto;
-  right: -12px;
+  left: -12px;
 }
 
 .selection-thread {
