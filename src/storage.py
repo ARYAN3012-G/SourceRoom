@@ -100,7 +100,7 @@ class Store:
             count = db.execute('SELECT COUNT(*) FROM chunks c JOIN sources s ON c.source=s.id WHERE s.session=?', (sid,)).fetchone()[0]
             if count + len(chunks) > limit:
                 raise ValueError('Workspace chunk limit exceeded. Use fewer or smaller documents.')
-            for i, (chunk, vector) in enumerate(zip(chunks, vectors)):
+            for i, (chunk, vector) in enumerate(zip(chunks, vectors, strict=True)):
                 db.execute('INSERT INTO chunks VALUES (?,?,?,?,?,?)',
                            (f'{source}-{i}', source, chunk['page'], chunk['text'], vector.astype('float32').tobytes(), model))
             db.execute("UPDATE sources SET status='ready', error='' WHERE id=?", (source,))

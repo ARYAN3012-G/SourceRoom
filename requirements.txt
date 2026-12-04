@@ -7,7 +7,12 @@ sentence-transformers==6.1.0
 PyMuPDF==1.28.2
 google-genai==2.24.0
 python-dotenv>=1.0,<2
-Pillow>=11,<13
+# Pillow 13 fixes CVE-2026-128066/128067 and GHSA-78g4-xqwv-q3g8 but needs Python 3.11+
+# (Docker and CI). Python 3.10 installs stay on 12.x until upgraded.
+Pillow>=13,<14; python_version >= "3.11"
+Pillow>=11,<13; python_version < "3.11"
 regex>=2024.11
 certifi>=2025.1
 setuptools>=77.0.3
+# Transitive (Hugging Face / PyTorch); pinned above versions with known CVEs.
+filelock>=4.2.1; python_version >= "3.11"

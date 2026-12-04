@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from src import main, pipeline
+from src import main
 from src.storage import Store
 
 

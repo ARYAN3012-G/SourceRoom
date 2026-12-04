@@ -1,0 +1,80 @@
+# Deploying SourceRoom for free
+
+Three ways to host a public demo without paying for anything. They differ in how long the link stays the same and whether uploaded data survives a restart.
+
+| Option | Link stays the same | Data survives restart | Needs your PC on | Cost |
+|---|---|---|---|---|
+| Cloudflare Quick Tunnel (`demo.ps1`) | No (new link each start) | Yes (on your PC) | Yes | Free |
+| Hugging Face Space (Docker) | Yes | No on the free tier | No | Free |
+| Private Hugging Face Space | Yes | No on the free tier | No | Free, only invited accounts |
+
+Whichever you choose, set a **daily AI budget** (`DAILY_MODEL_CALLS`). For a public link, also set an **access code** (`ACCESS_CODE`), so strangers can't use up your Gemini quota.
+
+## 1. Hugging Face Spaces (Docker)
+
+The repository's `Dockerfile` already listens on port 7860, the port Spaces expects. CI builds the image and checks `/api/health` on every push.
+
+1. Create a Space at <https://huggingface.co/new-space>. Choose **Docker → Blank** and the free **CPU basic** hardware. Make the Space **private** if only you and invited accounts should use it.
+2. In the Space's `README.md`, keep this front matter, which tells Spaces to build the Dockerfile:
+
+   ```yaml
+   ---
+   title: SourceRoom
+   sdk: docker
+   app_port: 7860
+   ---
+   ```
+
+3. Push this repository's code to the Space's git remote:
+
+   ```powershell
+   git remote add space https://huggingface.co/spaces/<your-user>/<space-name>
+   git push space main
+   ```
+
+   (A Space repo must contain the YAML above in its own `README.md`. Merge it into the Space's README rather than this project's README.)
+4. Under **Settings → Variables and secrets**, add:
+   - **Secret** `GEMINI_API_KEY`: a key from a Google project **without billing**, for a strict zero-spend demo.
+   - **Variable** `COOKIE_SECURE=true`: the Space is served over HTTPS.
+   - **Variable** `ACCESS_CODE=<a long phrase>`: share it only with the people you invite.
+   - **Variable** `DAILY_MODEL_CALLS=100`: or whatever you can afford to give away.
+   - **Variable** `TRUSTED_CLIENT_IP_HEADER=X-Forwarded-For`: the Space is reachable only through Hugging Face's proxy, so per-visitor rate limits use the proxy-added address. SourceRoom uses the *last* entry, which the proxy adds and a visitor can't forge.
+   - Optional: `WARM_MODELS=true`, so the first visitor doesn't wait for the models to load.
+5. The first build downloads CPU PyTorch and takes several minutes. Models download on first use.
+
+**Limits of the free tier** (check Hugging Face's current docs, because they change): free Spaces sleep after a period without visitors and restart on the next visit. Their disk is **ephemeral**, so uploads, chats and the SQLite database are lost on restart or rebuild. Treat it as a demo, not storage. Persistent storage is a paid add-on and is not used here.
+
+## 2. Cloudflare Tunnel from your PC (existing `demo.ps1`)
+
+`demo.ps1` starts a Quick Tunnel, which needs no account or domain. The link changes every time it starts, and data stays on your PC.
+
+All visitors arrive through the tunnel's single local connection, so per-address rate limiting can't tell them apart. SourceRoom therefore also limits each browser session (`RATE_LIMIT_PER_SESSION`, default 20 writes per minute). If the app is reachable **only** through the tunnel (it binds to 127.0.0.1, which `demo.ps1` does), you can also set:
+
+```
+TRUSTED_CLIENT_IP_HEADER=CF-Connecting-IP
+```
+
+Never set a trusted header when the app is reachable directly. Anyone could then send a fake header and dodge the per-address limit.
+
+### About Cloudflare Access
+
+Cloudflare Zero Trust **Access** can put a real login (for example, a one-time code sent by email) in front of the app, and it's free for small teams. However, it needs a **named** tunnel on a domain managed by Cloudflare. Quick Tunnels can't use it, and a domain costs money. With a ₹0 budget, use `ACCESS_CODE` instead. If you already own a domain on Cloudflare, Access is the stronger option:
+
+1. Create a named tunnel with `cloudflared tunnel create sourceroom` and route a hostname to `http://127.0.0.1:8000`.
+2. In Zero Trust → Access → Applications, add a self-hosted app for that hostname with an **Allow** policy for the email addresses you choose.
+3. Set `TRUSTED_CLIENT_IP_HEADER=CF-Connecting-IP` and `COOKIE_SECURE=true`.
+
+## Abuse protection settings
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `ACCESS_CODE` | empty (open) | Code a new visitor enters once to get a workspace. Existing workspaces keep working. |
+| `DAILY_MODEL_CALLS` | 200 | Server-wide AI request ceiling per UTC day, stored in SQLite. |
+| `RATE_LIMIT_PER_IP` | 30 | Write requests per minute per client address. |
+| `RATE_LIMIT_PER_SESSION` | 20 | Write requests per minute per browser session. |
+| `TRUSTED_CLIENT_IP_HEADER` | empty | Header holding the real client address; set only behind a proxy you control. |
+| `MIN_RELEVANCE` | calibrated `-3.0` | Reranker score below which the app says "not in your sources" without an AI call. `off` disables it. |
+
+## Why there are no user accounts (yet)
+
+Each visitor gets an anonymous, cookie-based workspace that lasts 7 days. Accounts would bring cross-device history and per-user connections (Gmail, Google Drive, Notion). They also bring sign-up and login, password or OAuth handling, encrypted token storage, account deletion, and, for Google's restricted scopes, a paid third-party security assessment before public launch. None of that fits a free demo, so it's left out on purpose. If you need private use today, use a private Space or `ACCESS_CODE`.

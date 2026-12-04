@@ -116,7 +116,7 @@ def client(tmp_path, monkeypatch):
 
 
 def sample_pdf():
-    import fitz
+    import pymupdf as fitz
     doc = fitz.open()
     for text in ('Cover page.', 'The warranty lasts two years from purchase.\nClaims need the serial number.'):
         doc.new_page().insert_text((72, 72), text)
@@ -212,6 +212,10 @@ def test_trusted_client_header_is_ignored_unless_configured(monkeypatch):
     assert guards.client_address(Fake()) == '127.0.0.1'
     monkeypatch.setattr(guards, 'TRUSTED_IP_HEADER', 'cf-connecting-ip')
     assert guards.client_address(Fake()) == '9.9.9.9'
+    # A client-forged X-Forwarded-For prefix is ignored; the proxy's entry is used.
+    Fake.headers = {'x-forwarded-for': '6.6.6.6, 203.0.113.7'}
+    monkeypatch.setattr(guards, 'TRUSTED_IP_HEADER', 'x-forwarded-for')
+    assert guards.client_address(Fake()) == '203.0.113.7'
 
 
 # --- Client disconnect ---------------------------------------------------------------------
@@ -241,3 +245,23 @@ def test_closing_the_tab_mid_answer_releases_the_workspace(client, monkeypatch):
     assert main.chat_slots.acquire(blocking=False) and main.chat_slots.acquire(blocking=False)
     main.chat_slots.release()
     main.chat_slots.release()
+
+
+# --- Optional access code ---------------------------------------------------------------
+
+def test_access_code_gates_new_workspaces_only(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, 'store', Store(tmp_path))
+    main.rates.clear()
+    open_client = TestClient(main.app)
+    assert open_client.post('/api/session').status_code == 200  # created before the code was set
+    monkeypatch.setattr(main, 'settings', dataclasses.replace(main.settings, access_code='river-42-lantern'))
+    visitor = TestClient(main.app)
+    assert visitor.get('/api/health').json()['access_code_required'] is True
+    assert visitor.post('/api/session').status_code == 403
+    assert visitor.post('/api/session', json={'access_code': 'wrong'}).status_code == 403
+    assert 'rag_session' not in visitor.cookies
+    assert visitor.post('/api/session', json={'access_code': 'river-42-lantern'}).status_code == 200
+    assert visitor.get('/api/sources').status_code == 200
+    # A workspace that already exists keeps working without re-entering the code.
+    assert open_client.post('/api/session').status_code == 200
+    main.rates.clear()

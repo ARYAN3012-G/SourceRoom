@@ -153,7 +153,7 @@ def search(store, sid, question, selected=None, rerank=True, top_k=6, context=''
     queries = [question] + ([context] if context and context != question else [])
     vectors = embed(queries, query=True)
     rankings, dense = [], None
-    for q, vector in zip(queries, vectors):
+    for q, vector in zip(queries, vectors, strict=True):
         scores = matrix @ vector
         dense = scores if dense is None else np.maximum(dense, scores)
         lexical = bm25_counts(q, counts)
@@ -170,8 +170,8 @@ def search(store, sid, question, selected=None, rerank=True, top_k=6, context=''
                 for q in queries:
                     scores = np.asarray(model.predict([(q, rows[i]['text']) for i in candidates], batch_size=8), dtype=float)
                     best = scores if best is None else np.maximum(best, scores)
-            relevance = {i: float(score) for i, score in zip(candidates, best)}
-            candidates = [i for _, i in sorted(zip(best, candidates), key=lambda pair: -pair[0])]
+            relevance = {i: float(score) for i, score in zip(candidates, best, strict=True)}
+            candidates = [i for _, i in sorted(zip(best, candidates, strict=True), key=lambda pair: -pair[0])]
             used_rerank = True
         except (OSError, RuntimeError, ValueError):
             warning = 'Reranker unavailable; using hybrid ranking.'

@@ -487,7 +487,7 @@ def search(queries, config=None, server_ids=None):
             assignments[server.id].append(query)
     budget = Budget(cfg)
     started = time.perf_counter()
-    workers, cached = {}, {}
+    workers = {}
     for server in servers:
         state = {'results': [], 'stats': {'calls': 0, 'failed': 0, 'refused': []}, 'error': None,
                  'done': threading.Event(), 'key': _cache_key(server, assignments[server.id])}

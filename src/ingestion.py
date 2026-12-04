@@ -113,7 +113,7 @@ def ingest(store, sid, source, path: Path | None, url='', visual=False):
             with store.connect() as db:
                 db.execute('UPDATE sources SET url=? WHERE id=?', (final_url, source))
         elif path.suffix.lower() == '.pdf':
-            import fitz
+            import pymupdf as fitz
             with fitz.open(path) as doc:
                 if doc.needs_pass:
                     raise ValueError('Password-protected PDFs are not supported.')

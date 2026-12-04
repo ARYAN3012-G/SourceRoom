@@ -124,7 +124,7 @@ def _rows_text(rows):
         return '\n'.join(' | '.join(row) for row in rows)
     lines = [' | '.join(header)]
     for row in rows[1:]:
-        lines.append('; '.join(f'{h}: {v}' for h, v in zip(header, row) if v))
+        lines.append('; '.join(f'{h}: {v}' for h, v in zip(header, row, strict=False) if v))
     return '\n'.join(lines)
 
 

@@ -34,6 +34,9 @@ class Settings:
     ollama_url: str = os.getenv('OLLAMA_URL', 'http://127.0.0.1:11434')
     ollama_model: str = os.getenv('OLLAMA_MODEL', 'qwen3.5:4b')
     secure_cookie: bool = os.getenv('COOKIE_SECURE', 'false').lower() == 'true'
+    # Optional shared code visitors enter once before getting a workspace (free abuse
+    # protection for a public demo). Empty means open access.
+    access_code: str = os.getenv('ACCESS_CODE', '').strip()
     max_upload: int = 10 * 1024 * 1024
     max_sources: int = 12
     max_chunks: int = 2500

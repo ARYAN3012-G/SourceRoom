@@ -1,10 +1,10 @@
 # SourceRoom — Multilingual RAG Workspace
 
-Chat normally without uploading anything, or switch to Documents and Research for grounded answers from PDFs, text, websites and images. The black gradient interface includes separate saved conversations, new-chat, rename, search, delete and resume controls. This replaces the generated Streamlit app with a maintainable FastAPI application. The notebook now launches this same implementation.
+Chat normally without uploading anything, or switch to Documents and Research for grounded answers from PDFs, Word, PowerPoint, Excel/CSV, text, websites and images. The black gradient interface includes separate saved conversations, new-chat, rename, search, delete and resume controls. This replaces the generated Streamlit app with a maintainable FastAPI application. The notebook now launches this same implementation.
 
 ## Run locally on Windows
 
-Python 3.10+ is required. From the project directory:
+Python 3.11+ is recommended (Docker and CI use 3.11). Python 3.10 still works and is tested in CI, but security fixes for Pillow 13 and filelock 4.2 need 3.11, so 3.10 installs stay on older versions with known CVEs. From the project directory:
 
 ```powershell
 python -m venv .venv
@@ -145,21 +145,27 @@ Servers that need each user's own login are deliberately not supported, because 
 
 | Capability | Implementation |
 | --- | --- |
-| Multiple documents | PDF, UTF-8/UTF-16 TXT and Markdown; page-preserving extraction |
+| Multiple documents | PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), CSV, UTF-8/UTF-16 TXT and Markdown; page/slide/sheet numbers preserved. Office files are parsed with the standard library, with zip-bomb limits |
+| Chunking | Chunks follow headings and end on sentence boundaries (including Hindi and CJK); each chunk is embedded with a "document · page · section" header |
 | Multilingual and cross-language retrieval | Local `intfloat/multilingual-e5-small`; Unicode keyword tokenization |
 | Hybrid search | Normalized dense vectors + BM25, reciprocal rank fusion |
 | Reranking | Optional `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, top 20 candidates |
+| "Not in your sources" | Calibrated reranker cutoff: when no passage is relevant, the app says so without an AI call (`MIN_RELEVANCE`, `off` disables it) |
+| Context | Text just before and after each retrieved chunk goes to the model, not to the browser |
 | Websites | Public HTML/text URL extraction, bounded size/time, DNS-pinned SSRF protection |
 | Images, diagrams, charts | Vision description at ingestion; original uploaded images also accompany relevant questions |
 | Scanned PDFs | Optional vision/OCR analysis, up to 8 visual pages per PDF |
 | Chat memory | SQLite history scoped to an anonymous HttpOnly-cookie session; recent turns included in prompts |
-| Citations | Stable retrieved evidence IDs, original excerpts, links to PDF pages and web URLs; unknown IDs flagged |
+| Citations | Clickable `[S1]` chips in the answer. A PDF citation opens the page with the cited passage highlighted. Unknown IDs are flagged |
+| Answer formatting | Safe Markdown rendering (headings, lists, tables, code blocks) built from DOM nodes, never HTML strings |
+| Per-source summary | A Summarize button per source (one AI request, only when clicked) |
 | Agentic research | Bounded LLM planner selects source IDs and up to 3 queries; no arbitrary URLs or code execution |
 | Fast answers | No mandatory planner call, cached model instances, background ingestion, streaming |
 | Voice input | Browser dictation with explicit speech locale; optional faster-whisper server transcription |
 | Voice output | Browser speech synthesis using an installed matching-language voice |
 | Evaluation | Real multilingual Recall@3, MRR, nDCG@3, median/p95 retrieval latency; optional LLM answer judge |
 | User controls | Select/delete sources, clear chat, export JSON, choose reply language |
+| Abuse protection | Optional access code, per-address and per-session rate limits, daily AI budget; see [docs/DEPLOY.md](docs/DEPLOY.md) |
 
 Language coverage is broad, not universal: embeddings, reranking, vision, dictation and available voices have different coverage. The default reranker was trained on 15 languages; turn it off when it degrades an unsupported language. Reply language accepts a custom language name. Voice language uses a BCP-47 locale such as `hi-IN`. Citation-ID validation does not prove the factual correctness of every cited claim.
 
@@ -177,7 +183,7 @@ Set `ENABLE_SERVER_STT=true`, restart, and upload an audio file of at most 10 MB
 
 Each anonymous browser session is a separate workspace. It is not a permanent account or cross-device login. Losing the cookie loses access. Sessions expire after 7 days and are removed during startup/new-session cleanup. Data is stored under `data/workspace/` and may disappear on an ephemeral host restart. Do not use sensitive documents in a public demo. Retrieved text and selected images are sent to the configured AI provider; local Ollama avoids that external AI transfer. Website requests go to the requested website.
 
-Limits: 12 sources/session, 10 MB/file, 150 PDF pages, 2,500 chunks/session, 100 sessions/server, 8 queued ingestion jobs, 2 concurrent answers, 30 mutation requests/minute/client address, plus a persistent daily AI-call budget. Run one worker: in-process model caches, queues and concurrency limits are designed for one process. Behind a tunnel, connection-level IP throttling may be shared by visitors. Put an authenticated reverse proxy and proper distributed quotas in front before larger production use.
+Limits: 12 sources/session, 10 MB/file, 150 PDF pages, 2,500 chunks/session, 100 sessions/server, 8 queued ingestion jobs, 2 concurrent answers, 30 write requests/minute per client address and 20 per browser session (both configurable), plus a persistent daily AI-call budget. Run one worker: in-process model caches, queues and concurrency limits are designed for one process. Behind a tunnel, every visitor can share one client address. The per-session limit still applies, and `TRUSTED_CLIENT_IP_HEADER` can name the proxy's client-address header (see [docs/DEPLOY.md](docs/DEPLOY.md)). Put an authenticated reverse proxy and proper distributed quotas in front before larger production use.
 
 Source removal invalidates answer cache but preserves existing conversations. Historical file links may no longer open after their source is removed. File deduplication includes processing settings/model. Web snapshots are cached until removed and re-added; this is page ingestion, not live web search or a recursive crawler. JavaScript-only, login-protected and paywalled pages may not extract; export them to PDF/TXT instead.
 
@@ -186,15 +192,19 @@ Source removal invalidates answer cache but preserves existing conversations. Hi
 ```text
 web/                     Browser UI, streaming client, voice controls
 src/main.py              FastAPI endpoints, sessions, quotas, background jobs
+src/guards.py            Same-origin writes, rate limits, security headers
+src/office.py            DOCX/PPTX/XLSX/CSV text extraction (stdlib, zip-bomb limits)
+src/highlight.py         Cited PDF page rendered with the passage highlighted
 src/storage.py           SQLite documents, vectors, chats and daily quota
-src/ingestion.py          PDF/text/image extraction and chunking
+src/ingestion.py          PDF/text/image/Office extraction; heading- and sentence-aware chunking
 src/web_fetch.py          Bounded public website extraction
 src/retrieval.py          Multilingual dense + BM25 + RRF + cross-encoder
 src/llm.py                Gemini / Ollama generation adapters
 src/pipeline.py           Fast/research workflows, evidence and timing
 src/mcp_docs.py           Optional read-only MCP client for Research (disabled by default)
 src/speech.py             Optional faster-whisper transcription
-scripts/evaluate.py       Real retrieval and optional generation evaluation
+scripts/evaluate.py       Real retrieval and optional generation evaluation (small smoke set)
+scripts/evaluate_v2.py    Realistic benchmark and relevance-cutoff calibration
 scripts/warmup.py         Model download and warmup
 scripts/mcp_live_check.py Live MCP server check and latency measurement
 web/                     No Node.js build or external CDN required
@@ -206,6 +216,8 @@ SQLite plus NumPy exact search is intentionally small and deployment-friendly fo
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests -q
+.venv\Scripts\python.exe -m ruff check src tests scripts
+.venv\Scripts\python.exe -m scripts.evaluate_v2
 .venv\Scripts\python.exe -m scripts.evaluate --no-rerank
 .venv\Scripts\python.exe -m scripts.evaluate
 # Optional; consumes configured AI requests:
@@ -223,7 +235,7 @@ docker build -t sourceroom .
 docker run --rm -p 7860:7860 --env-file .env -e MODEL_DEVICE=cpu -v sourceroom-data:/app/data sourceroom
 ```
 
-The image uses CPU PyTorch and runs as a non-root user. It excludes `.env`, notebook outputs and uploaded data. For public HTTPS set `COOKIE_SECURE=true`. A paid or free Python/container host is separate from this repository; no hosting subscription is created.
+The image uses CPU PyTorch, runs as a non-root user and has a health check. For free hosting on Hugging Face Spaces, the access code and the trusted proxy header, see [docs/DEPLOY.md](docs/DEPLOY.md). It excludes `.env`, notebook outputs and uploaded data. For public HTTPS set `COOKIE_SECURE=true`. A paid or free Python/container host is separate from this repository; no hosting subscription is created.
 
 ## Verified implementation results (2 December 2026)
 
@@ -258,3 +270,28 @@ See `evaluation/verified-results.json`. The 10-question smoke benchmark reached 
 - **Automated tests:** 70 pass. New tests cover argument templates (the server receives exactly the admin's fixed arguments plus the query), per-page splitting of JSON and Markdown results, link vetting (an off-prefix "phishing" link falls back to the source URL), the shared 3-call budget across servers, planner server choice (unknown IDs ignored, at most 2, MCP skipped when not needed, no server URLs shown to the planner), one server down while another answers, and rejection of unsafe server files.
 - **Live check** with `mcp_servers.example.json`: all four servers connected and only the allowlisted tools were permitted. For example, Context7 returned three FastAPI pages with exact links, and AWS returned three Lambda reference pages.
 - **Latency.** Research time-to-evidence with the two default servers (GitMCP and Context7), generation stubbed, 4 runs: median **26 ms with MCP off and 3,915 ms with MCP on (+3.9 s)**. The servers run concurrently, so two servers cost about as much as the slower one.
+
+## Quality, formats and hosting update (4 December 2026)
+
+- **Realistic benchmark.** `evaluation/dataset_v2.json` has 7 documents (multi-page PDFs, Hindi and Spanish texts), near-duplicate distractors (two router models, two satellites), 31 questions (including cross-lingual), 6 follow-ups and 14 unanswerable questions. `scripts/evaluate_v2.py` uses the real local models. Results are in `evaluation/results_v2.json`:
+
+  | | Hybrid hit@3 | Hybrid MRR | Reranked hit@3 | Reranked MRR | Follow-ups hit@3 |
+  |---|---|---|---|---|---|
+  | Without chunk headers | 0.903 | 0.839 | 0.968 | 0.952 | 1.0 |
+  | **With chunk headers** | **0.935** | **0.871** | 0.968 | 0.952 | 1.0 |
+
+  The one reranked miss ("swath width") ranks a neighbouring Sentinel-2 page first.
+- **Relevance cutoff.** The lowest top score for an answerable question was 0.34, and the highest for an off-topic question was -4.53. The cutoff of **-3.0** refuses all 8 off-topic questions with no false refusals. Questions that are on-topic but not in the documents ("battery life of the X100?") score like real matches (-2.6 to 4.0), so the cutoff can't catch them. For those, the model's instruction to say when evidence is insufficient still applies. The suite is small, so recalibrate on your own documents.
+- **Browser check** (Playwright and Chromium, real app and real local models, AI provider stubbed):
+  - Markdown headings, tables, nested lists and code blocks rendered.
+  - Citation chips opened page 2 of the PDF with the cited lines highlighted.
+  - A `<script>` tag in the model output was shown as text and not executed.
+  - The invalid `[S9]` citation was flagged.
+  - There were no console errors or CSP violations, and the mobile layout was checked.
+- **Engineering.**
+  - Ruff lint, a test matrix on Python 3.10 and 3.11, pip-audit, a Docker build with a health probe in CI, and Dependabot.
+  - Pillow and filelock raised past versions with known CVEs (on Python 3.11).
+  - Fixed a Dockerfile line-continuation bug that broke `docker build`.
+  - The chat stream now closes its generator explicitly when the visitor disconnects.
+- **MCP cache.** Documentation results are cached for 10 minutes per server and query (`MCP_CACHE_SECONDS`). The cache holds only public documentation, never workspace data, so a repeated Research question skips the 3–4 s MCP round trip. Failed and empty lookups are not cached.
+- **Tests:** 89 pass. Model calls are mocked in unit tests; the benchmark and browser check used real local models.

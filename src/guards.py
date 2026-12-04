@@ -26,9 +26,12 @@ lock = threading.Lock()
 
 def client_address(request: Request):
     if TRUSTED_IP_HEADER:
-        forwarded = request.headers.get(TRUSTED_IP_HEADER, '').split(',')[0].strip()
-        if forwarded:
-            return forwarded[:64]
+        values = [v.strip() for v in request.headers.get(TRUSTED_IP_HEADER, '').split(',') if v.strip()]
+        if values:
+            # X-Forwarded-For is a list the client can pre-fill; only the last
+            # entry was added by the trusted proxy. Single-value headers such as
+            # CF-Connecting-IP are set entirely by the proxy.
+            return values[-1][:64]
     return request.client.host if request.client else 'unknown'
 
 

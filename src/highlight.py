@@ -25,7 +25,7 @@ def phrases(text):
 
 
 def render_highlight(path, page_number, text):
-    import fitz
+    import pymupdf as fitz
     with fitz.open(path) as doc:
         if doc.needs_pass or not 1 <= page_number <= len(doc):
             raise ValueError('Page unavailable.')

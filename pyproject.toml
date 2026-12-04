@@ -1,0 +1,26 @@
+[project]
+name = "sourceroom"
+version = "0.3.0"
+description = "Multilingual document Q&A workspace with hybrid retrieval and cited answers"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 160
+extend-exclude = ["notebooks", "data"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]
+ignore = [
+    "E501",  # long lines are allowed; readability is reviewed by hand
+    "B008",  # FastAPI's Depends()/File() in defaults is the framework idiom
+    "B904",  # HTTPException deliberately hides internal exception chains
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Compact test and script setup lines are intentional.
+"tests/*" = ["E701", "E702", "B905"]
+"scripts/*" = ["E701", "E702", "B905"]

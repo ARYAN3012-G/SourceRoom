@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import io
 import json
 import os
@@ -76,15 +77,24 @@ def health():
             'configured': settings.provider == 'ollama' or bool(os.getenv('GEMINI_API_KEY')),
             'server_stt': os.getenv('ENABLE_SERVER_STT', 'false').lower() == 'true',
             'embedding_model': settings.embedding_model, 'max_upload_mb': 10,
+            'access_code_required': bool(settings.access_code),
             # Only an on/off flag and display name; never the server URL or credentials.
             'mcp': {'enabled': mcp_docs.CONFIG.active, 'name': mcp_docs.CONFIG.display_name,
                     'servers': [srv.name for srv in mcp_docs.CONFIG.servers] if mcp_docs.CONFIG.active else []}}
 
 
+class SessionInput(BaseModel):
+    access_code: str = Field(default='', max_length=200)
+
+
 @app.post('/api/session')
-def start_session(request: Request, response: Response):
+def start_session(request: Request, response: Response, payload: SessionInput | None = None):
     sid = request.cookies.get('rag_session', '')
     if not store.session_exists(sid):
+        # Existing workspaces keep working; only new ones need the code.
+        code = (payload.access_code if payload else '').strip()
+        if settings.access_code and not hmac.compare_digest(code.encode(), settings.access_code.encode()):
+            raise HTTPException(403, 'Enter the access code to start a workspace.' if not code else 'That access code is not correct.')
         store.cleanup(settings.session_days)
         try:
             sid = store.create_session(settings.max_sessions)

@@ -8,14 +8,30 @@ permissions:
   contents: read
 
 jobs:
-  pytest:
+  lint:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - run: pip install ruff==0.17.6
+      - run: ruff check src tests scripts
+
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.11 matches Docker; 3.10 keeps existing local installs working.
+        python-version: ['3.10', '3.11']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: requirements*.txt
       - name: Install CPU PyTorch and dependencies
@@ -28,3 +44,32 @@ jobs:
           MCP_ENABLED: 'false'
           GEMINI_API_KEY: ''
         run: python -m pytest tests -q
+
+  audit:
+    # Known-vulnerability check of the pinned dependencies, on the Docker Python version.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pip-audit
+      - run: pip-audit -r requirements.txt -r requirements-optional.txt --progress-spinner off
+
+  docker:
+    # Builds the deployable image and checks that it starts and answers /api/health.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --build-arg WITH_MCP=true -t sourceroom:ci .
+      - name: Start container and probe health
+        run: |
+          docker run -d --name sr -p 7860:7860 sourceroom:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:7860/api/health; then exit 0; fi
+            sleep 2
+          done
+          docker logs sr
+          exit 1
