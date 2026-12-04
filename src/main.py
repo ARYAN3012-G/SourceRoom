@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import auth, llm, mcp_docs
+from . import admin, auth, llm, mcp_docs
 from .config import settings
 from .ingestion import ingest
 from .pipeline import answer, invalidate
@@ -66,6 +66,7 @@ app.middleware('http')(guards)
 
 
 app.include_router(auth.router)
+app.include_router(admin.router)
 
 
 def session(request: Request):
@@ -97,7 +98,8 @@ class SessionInput(BaseModel):
 def start_session(request: Request, response: Response, payload: SessionInput | None = None):
     sid, user = store.resolve(request.cookies.get('rag_session', ''))
     if user:
-        return {'ok': True, 'retention_days': None, 'user': {'name': user['name'], 'email': user['email']}}
+        return {'ok': True, 'retention_days': None, 'user': {'name': user['name'], 'email': user['email'],
+                                                            'admin': admin.is_admin(user)}}
     if not sid:
         if not auth.guest_allowed():
             raise HTTPException(401, 'Sign in with Google to continue.')

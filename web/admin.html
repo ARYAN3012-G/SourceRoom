@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c0b10">
+<meta name="robots" content="noindex">
+<title>Admin · SourceRoom</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/site.css?v=3">
+<script defer src="/static/admin.js?v=1"></script>
+</head>
+<body class="admin">
+<header class="nav scrolled">
+  <div class="container nav-inner">
+    <a class="logo" href="/"><img src="/static/favicon.svg" alt="">SourceRoom <span class="admin-badge">Admin</span></a>
+    <div class="nav-actions">
+      <span class="admin-who" id="admin-who"></span>
+      <button class="btn btn-ghost btn-small" id="refresh" type="button">Refresh</button>
+      <a class="btn btn-primary btn-small" href="/app">Open app</a>
+    </div>
+  </div>
+</header>
+
+<main class="container admin-main">
+  <div class="admin-head">
+    <div>
+      <h1>Dashboard</h1>
+      <p class="admin-sub">Accounts and usage. Chat messages and file contents are private and never shown here.</p>
+    </div>
+    <span class="admin-updated" id="updated" aria-live="polite"></span>
+  </div>
+  <p class="auth-error" id="admin-error" role="alert" hidden></p>
+
+  <section class="tiles" aria-label="Key numbers">
+    <div class="tile"><span class="tile-label">Accounts</span><strong id="t-accounts">–</strong><span class="tile-note" id="t-accounts-note"></span></div>
+    <div class="tile"><span class="tile-label">Active today</span><strong id="t-active">–</strong><span class="tile-note" id="t-active-note"></span></div>
+    <div class="tile"><span class="tile-label">Chats</span><strong id="t-chats">–</strong><span class="tile-note" id="t-chats-note"></span></div>
+    <div class="tile"><span class="tile-label">Questions asked</span><strong id="t-questions">–</strong><span class="tile-note">all time</span></div>
+    <div class="tile"><span class="tile-label">Files</span><strong id="t-files">–</strong><span class="tile-note" id="t-files-note"></span></div>
+  </section>
+
+  <section class="panels">
+    <div class="panel chart-panel">
+      <div class="panel-title"><h2>Questions per day</h2><span class="tile-note">last 14 days (UTC)</span></div>
+      <div class="bars" id="bars" role="img" aria-label="Questions per day, last 14 days"></div>
+      <div class="bar-axis" id="bar-axis" aria-hidden="true"></div>
+      <details class="table-view"><summary>Show as table</summary><table><thead><tr><th>Day</th><th>Questions</th><th>AI calls</th></tr></thead><tbody id="daily-table"></tbody></table></details>
+    </div>
+    <div class="panel">
+      <div class="panel-title"><h2>Limits &amp; storage</h2></div>
+      <div class="meter-row">
+        <div class="meter-head"><span>AI calls today</span><span id="m-ai-text"></span></div>
+        <div class="meter"><span id="m-ai"></span></div>
+        <span class="meter-note" id="m-ai-note"></span>
+      </div>
+      <div class="meter-row">
+        <div class="meter-head"><span>Database</span><span id="m-db-text"></span></div>
+        <div class="meter"><span id="m-db"></span></div>
+        <span class="meter-note" id="m-db-note"></span>
+      </div>
+      <div class="meter-row">
+        <div class="meter-head"><span>Stored original files</span><span id="m-files-text"></span></div>
+        <div class="meter"><span id="m-files"></span></div>
+        <span class="meter-note" id="m-files-note"></span>
+      </div>
+      <dl class="facts" id="facts"></dl>
+    </div>
+  </section>
+
+  <section class="panel users-panel">
+    <div class="panel-title users-title">
+      <h2>Users <span class="count" id="user-count"></span></h2>
+      <input id="user-search" type="search" placeholder="Search name or email" aria-label="Search users" autocomplete="off">
+    </div>
+    <div class="table-wrap">
+      <table class="users">
+        <thead><tr><th>User</th><th>Joined</th><th>Last sign-in</th><th class="num">Chats</th><th class="num">Questions</th><th class="num">Files</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody id="users"></tbody>
+      </table>
+    </div>
+    <p class="empty-users" id="no-users" hidden>No users found.</p>
+  </section>
+</main>
+</body>
+</html>

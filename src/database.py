@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS logins (
 CREATE TABLE IF NOT EXISTS files (
     source TEXT PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE,
     suffix TEXT NOT NULL, data BYTEA NOT NULL);
+CREATE TABLE IF NOT EXISTS blocked (id TEXT PRIMARY KEY, created DOUBLE PRECISION NOT NULL);
 CREATE INDEX IF NOT EXISTS sources_session ON sources(session);
 CREATE INDEX IF NOT EXISTS chunks_source ON chunks(source);
 CREATE INDEX IF NOT EXISTS messages_session ON messages(session);
@@ -55,7 +56,7 @@ CREATE INDEX IF NOT EXISTS conversations_parent ON conversations(parent);
 CREATE INDEX IF NOT EXISTS source_chats_conversation ON source_chats(conversation);
 '''
 
-TABLES = ('files', 'logins', 'source_chats', 'users', 'quota', 'messages', 'conversations',
+TABLES = ('blocked', 'files', 'logins', 'source_chats', 'users', 'quota', 'messages', 'conversations',
           'chunks', 'sources', 'sessions')
 LOCK_KEY = 74_290_611  # any constant: one app-wide lock for count-then-insert checks
 

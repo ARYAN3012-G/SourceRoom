@@ -52,6 +52,8 @@ class Settings:
     # Guests (no sign-in) are allowed unless Google sign-in is configured.
     allow_guest: str = os.getenv('ALLOW_GUEST', '').strip().lower()
     login_days: int = int(os.getenv('LOGIN_DAYS', '30'))
+    # Google accounts (comma-separated emails) that can open the /admin dashboard.
+    admin_emails: tuple = tuple(e.strip().lower() for e in os.getenv('ADMIN_EMAILS', '').split(',') if e.strip())
     max_users: int = int(os.getenv('MAX_USERS', '1000'))
     max_upload: int = 10 * 1024 * 1024
     max_sources: int = 12

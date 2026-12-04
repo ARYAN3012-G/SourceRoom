@@ -163,4 +163,5 @@ def me(request: Request):
         'user': {'name': user['name'], 'email': user['email']} if user else None,
         'google_enabled': google_enabled(),
         'guest_allowed': guest_allowed(),
+        'admin': bool(user) and user['email'].strip().lower() in settings.admin_emails,
     }

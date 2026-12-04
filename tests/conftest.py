@@ -4,6 +4,10 @@ import os
 # database). They use SQLite, or the Postgres named by TEST_DATABASE_URL, which
 # is emptied before every test. This must run before any src module is imported.
 os.environ['DATABASE_URL'] = os.environ.get('TEST_DATABASE_URL', '')
+# Likewise a developer's Google sign-in, admin list and public URL must not
+# change how the app behaves under test; tests that need them patch settings.
+for name in ('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'ADMIN_EMAILS', 'PUBLIC_URL', 'ALLOW_GUEST'):
+    os.environ[name] = ''
 
 import pytest  # noqa: E402
 

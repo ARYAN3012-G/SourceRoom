@@ -76,7 +76,7 @@ def test_without_google_guests_use_the_app(store):
     client = TestClient(main.app)
     assert client.get('/app').status_code == 200
     me = client.get('/api/me').json()
-    assert me == {'signed_in': False, 'workspace': False, 'user': None, 'google_enabled': False, 'guest_allowed': True}
+    assert me == {'signed_in': False, 'workspace': False, 'user': None, 'google_enabled': False, 'guest_allowed': True, 'admin': False}
     assert client.post('/api/session').json()['user'] is None
     assert client.get('/api/me').json()['workspace'] is True
     assert 'error' in client.get('/auth/google', follow_redirects=False).headers['location']
@@ -90,7 +90,7 @@ def test_google_sign_in_creates_an_account_with_a_permanent_workspace(store, goo
     assert response.status_code == 303 and response.headers['location'] == '/app'
     assert client.get('/app').status_code == 200
     session = client.post('/api/session').json()
-    assert session['user'] == {'name': 'Ada Lovelace', 'email': 'ada@example.com'} and session['retention_days'] is None
+    assert session['user'] == {'name': 'Ada Lovelace', 'email': 'ada@example.com', 'admin': False} and session['retention_days'] is None
     # The cookie is a login token, not the workspace id, and only its hash is stored.
     token = client.cookies['rag_session']
     sid, user = store.resolve(token)

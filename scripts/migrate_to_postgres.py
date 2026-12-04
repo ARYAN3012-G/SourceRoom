@@ -27,6 +27,7 @@ ORDER = [
     ('messages', ['id', 'session', 'role', 'content', 'meta', 'created', 'conversation']),
     ('source_chats', ['source', 'conversation']),
     ('quota', ['day', 'used']),
+    ('blocked', ['id', 'created']),
 ]
 
 

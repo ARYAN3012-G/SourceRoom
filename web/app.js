@@ -1249,6 +1249,7 @@ function showAccount(session, health) {
   $('account-avatar').textContent = (user ? user.name : 'Guest').trim().charAt(0).toUpperCase() || 'G';
   $('retention').textContent = user ? 'Your chats are saved to your account.' : `Guest chats are kept for ${session.retention_days} days.`;
   $('account-signout').hidden = !user;
+  $('account-admin').hidden = !(user && user.admin);
   $('account-delete').hidden = !user;
   $('account-signin').hidden = Boolean(user) || !health.google_enabled;
 }

@@ -96,6 +96,7 @@ class Store:
                     FOREIGN KEY(source) REFERENCES sources(id) ON DELETE CASCADE,
                     FOREIGN KEY(conversation) REFERENCES conversations(id) ON DELETE CASCADE);
                 CREATE INDEX IF NOT EXISTS source_chats_conversation ON source_chats(conversation);
+                CREATE TABLE IF NOT EXISTS blocked (id TEXT PRIMARY KEY, created REAL NOT NULL);
                 CREATE TABLE IF NOT EXISTS logins (
                     token TEXT PRIMARY KEY, "user" TEXT NOT NULL, expires REAL NOT NULL,
                     FOREIGN KEY("user") REFERENCES users(id) ON DELETE CASCADE);
@@ -138,6 +139,8 @@ class Store:
         now = time.time()
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            if db.execute('SELECT 1 FROM blocked WHERE id=?', (google_id,)).fetchone():
+                raise ValueError('This account has been suspended. Contact the site owner.')
             user = db.execute('SELECT id FROM users WHERE id=?', (google_id,)).fetchone()
             if user:
                 db.execute('UPDATE users SET email=?, name=?, last_login=? WHERE id=?', (email, name, now, google_id))
@@ -418,6 +421,88 @@ class Store:
         path = folder / (source + row['suffix'])
         path.write_bytes(bytes(row['data']))
         return path
+
+    # --- Admin dashboard: account details and usage counts only, never chat contents.
+
+    def admin_overview(self, days=14):
+        now = time.time()
+        since = now - days * 86400
+        with self.connect() as db:
+            one = lambda sql, *args: db.execute(sql, args).fetchone()[0]  # noqa: E731
+            stats = {
+                'accounts': one('SELECT COUNT(*) FROM users'),
+                'new_accounts_7d': one('SELECT COUNT(*) FROM users WHERE created>?', now - 7 * 86400),
+                'active_1d': one('SELECT COUNT(*) FROM users WHERE last_login>?', now - 86400),
+                'active_7d': one('SELECT COUNT(*) FROM users WHERE last_login>?', now - 7 * 86400),
+                'guests': one('SELECT COUNT(*) FROM sessions WHERE permanent=0'),
+                'suspended': one('SELECT COUNT(*) FROM blocked'),
+                'chats': one('SELECT COUNT(*) FROM conversations WHERE parent IS NULL'),
+                'threads': one('SELECT COUNT(*) FROM conversations WHERE parent IS NOT NULL'),
+                'questions': one("SELECT COUNT(*) FROM messages WHERE role='user'"),
+                'files': one('SELECT COUNT(*) FROM sources'),
+                'passages': one('SELECT COUNT(*) FROM chunks'),
+            }
+            quota = {r[0]: r[1] for r in db.execute('SELECT day, used FROM quota')}
+            asked = [r[0] for r in db.execute("SELECT created FROM messages WHERE role='user' AND created>?", (since,))]
+            if self.url:
+                stats['database_bytes'] = one('SELECT pg_database_size(current_database())')
+                stats['stored_file_bytes'] = one('SELECT COALESCE(SUM(LENGTH(data)), 0) FROM files')
+        if not self.url:
+            stats['database_bytes'] = self.path.stat().st_size if self.path.exists() else 0
+            uploads = self.root / 'uploads'
+            stats['stored_file_bytes'] = sum(f.stat().st_size for f in uploads.rglob('*') if f.is_file()) if uploads.is_dir() else 0
+        daily = []
+        for back in range(days - 1, -1, -1):
+            day = time.strftime('%Y-%m-%d', time.gmtime(now - back * 86400))
+            daily.append({'day': day, 'questions': 0, 'ai_calls': quota.get(day, 0)})
+        index = {d['day']: d for d in daily}
+        for created in asked:
+            day = time.strftime('%Y-%m-%d', time.gmtime(created))
+            if day in index:
+                index[day]['questions'] += 1
+        stats['daily'] = daily
+        stats['ai_calls_today'] = daily[-1]['ai_calls']
+        return stats
+
+    def admin_users(self, search='', limit=500):
+        now = time.time()
+        query = """SELECT u.id, u.email, u.name, u.created, u.last_login,
+            (SELECT COUNT(*) FROM conversations c WHERE c.session=u.session AND c.parent IS NULL) AS chats,
+            (SELECT COUNT(*) FROM messages m WHERE m.session=u.session AND m.role='user') AS questions,
+            (SELECT COUNT(*) FROM sources s WHERE s.session=u.session) AS files,
+            (SELECT COUNT(*) FROM logins l WHERE l."user"=u.id AND l.expires>?) AS signed_in,
+            (SELECT COUNT(*) FROM blocked b WHERE b.id=u.id) AS suspended
+            FROM users u"""
+        args = [now]
+        if search.strip():
+            query += ' WHERE LOWER(u.email) LIKE ? OR LOWER(u.name) LIKE ?'
+            needle = '%' + search.strip().lower()[:100] + '%'
+            args += [needle, needle]
+        query += ' ORDER BY u.last_login DESC LIMIT ?'
+        args.append(limit)
+        with self.connect() as db:
+            rows = [dict(r) for r in db.execute(query, args)]
+        for row in rows:
+            row['signed_in'], row['suspended'] = bool(row['signed_in']), bool(row['suspended'])
+        return rows
+
+    def user(self, user_id):
+        with self.connect() as db:
+            row = db.execute('SELECT id, email, name, session FROM users WHERE id=?', (user_id,)).fetchone()
+            return dict(row) if row else None
+
+    def sign_out_everywhere(self, user_id):
+        with self.connect() as db:
+            db.execute('DELETE FROM logins WHERE "user"=?', (user_id,))
+
+    def suspend(self, user_id, suspended=True):
+        """A suspended account is signed out and can't sign in again until restored."""
+        with self.connect() as db:
+            if suspended:
+                db.execute('INSERT OR IGNORE INTO blocked VALUES (?,?)', (user_id, time.time()))
+                db.execute('DELETE FROM logins WHERE "user"=?', (user_id,))
+            else:
+                db.execute('DELETE FROM blocked WHERE id=?', (user_id,))
 
     def reset(self):
         """Empty a Postgres test database."""
