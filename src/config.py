@@ -26,6 +26,12 @@ def _relevance():
 @dataclass(frozen=True)
 class Settings:
     data_dir: Path = Path(os.getenv('RAG_DATA_DIR', 'data/workspace'))
+    # Optional Postgres (e.g. Neon free tier) for permanent accounts, chats and files.
+    # Empty means the local SQLite file under data_dir.
+    database_url: str = os.getenv('DATABASE_URL', '').strip()
+    # Original uploads are kept in Postgres up to this total; above it new files stay
+    # searchable but their original can't be reopened after a server restart.
+    file_store_mb: int = int(os.getenv('FILE_STORE_MB', '300'))
     embedding_model: str = os.getenv('EMBEDDING_MODEL', 'intfloat/multilingual-e5-small')
     reranker_model: str = os.getenv('RERANKER_MODEL', DEFAULT_RERANKER)
     device: str = os.getenv('MODEL_DEVICE', 'cpu')

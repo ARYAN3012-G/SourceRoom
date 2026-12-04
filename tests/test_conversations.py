@@ -66,11 +66,11 @@ def test_old_history_migrates_once_without_loss(tmp_path):
         db.executescript('CREATE TABLE sessions(id TEXT PRIMARY KEY,created REAL); CREATE TABLE messages(id INTEGER PRIMARY KEY,session TEXT,role TEXT,content TEXT,meta TEXT,created REAL);')
         db.execute('INSERT INTO sessions VALUES (?,?)',('legacy',time.time()))
         db.execute('INSERT INTO messages VALUES (1,?,?,?,?,?)',('legacy','user','Keep this message','{}',time.time()))
-    store = Store(tmp_path)
+    store = Store(tmp_path, url='')  # an upgrade of an old local SQLite file
     rows = store.conversations('legacy')
     assert len(rows) == 1 and rows[0]['title'] == 'Previous conversation'
     assert store.history('legacy',conversation_id=rows[0]['id'])[0]['content'] == 'Keep this message'
-    reopened = Store(tmp_path)
+    reopened = Store(tmp_path, url='')
     assert len(reopened.conversations('legacy')) == 1
 
 

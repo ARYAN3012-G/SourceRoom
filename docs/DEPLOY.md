@@ -89,4 +89,20 @@ With Google sign-in, every visitor gets their own account and their chats are ke
 4. Set these as secrets (Space settings, or `.env` locally): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `PUBLIC_URL=https://<your-public-address>`, and `COOKIE_SECURE=true` when served over HTTPS.
 5. Restart. Once Google is configured, `/app` requires sign-in (set `ALLOW_GUEST=true` to also keep guest access).
 
-Accounts live in the SQLite database under `RAG_DATA_DIR`. **Free hosts wipe local disk on restart** (Hugging Face Spaces free tier, Render free), so for history that is truly permanent the database must live on persistent storage. That is the next step (a free external database).
+Without `DATABASE_URL`, accounts live in the SQLite file under `RAG_DATA_DIR`. **Free hosts wipe local disk on restart** (Hugging Face Spaces free tier, Render free), so set up Neon below before going live.
+
+## Permanent storage with Neon (free)
+
+Neon's free plan gives a Postgres database (512 MB, no credit card) that keeps accounts, chats, threads, file text and original uploads when the host restarts. Idle databases sleep and wake on the next request (the first request after a pause takes about a second longer).
+
+1. Sign up at https://neon.tech (Google or GitHub login is fine) and create a project. Pick the region closest to where the app will run (for Hugging Face Spaces, a US or EU region).
+2. Open **Dashboard → Connect**, keep the default database, and copy the connection string. It looks like `postgresql://user:password@ep-xxxx.region.aws.neon.tech/neondb?sslmode=require`.
+3. Put it in `.env` (locally) or as a Space secret: `DATABASE_URL=...`. Never commit it.
+4. Check the connection: `.venv\Scripts\python.exe -m scripts.check_setup` (prints no secrets).
+5. Optional: copy your existing local chats and files: `.venv\Scripts\python.exe -m scripts.migrate_to_postgres`. Safe to re-run; the SQLite file is left untouched.
+6. Restart SourceRoom. `/api/health` shows `"storage": "postgres"`.
+
+Notes:
+- Original uploads are stored in Postgres up to `FILE_STORE_MB` (default 300) so the 512 MB free limit isn't exceeded. Above that, new files stay searchable, but their original can't be reopened after a restart.
+- The local `data/workspace/uploads` folder becomes a cache; files are restored from the database when missing.
+- Guest workspaces still expire after 7 days; signed-in accounts are kept until deleted.

@@ -275,10 +275,9 @@ def answer(store, sid, request):
     images, seen_images = [], set()
     for row in rows:
         if row['kind'] == 'image' and row['source'] not in seen_images and len(images) < 2:
-            folder = store.root / 'uploads' / sid
-            files = list(folder.glob(row['source'] + '.*'))
-            if files:
-                images.append(image_bytes(files[0]))
+            path = store.local_file(sid, row['source'])
+            if path:
+                images.append(image_bytes(path))
                 seen_images.add(row['source'])
     store.model_call(settings.daily_model_calls)
     full, first_ms = '', None

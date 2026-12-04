@@ -83,6 +83,7 @@ def health():
             'embedding_model': settings.embedding_model, 'max_upload_mb': 10,
             'access_code_required': bool(settings.access_code),
             'google_enabled': auth.google_enabled(),
+            'storage': 'postgres' if store.persistent else 'sqlite',
             # Only an on/off flag and display name; never the server URL or credentials.
             'mcp': {'enabled': mcp_docs.CONFIG.active, 'name': mcp_docs.CONFIG.display_name,
                     'servers': [srv.name for srv in mcp_docs.CONFIG.servers] if mcp_docs.CONFIG.active else []}}
@@ -169,6 +170,9 @@ async def upload(file: UploadFile = File(...), visual: bool = Form(False),
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / (source + suffix)
         path.write_bytes(data)
+        # With Postgres the original is also kept in the database, so it survives
+        # hosts that wipe the disk on restart.
+        store.save_file(source, suffix, data)
         enqueue(sid, source, path=path, visual=visual)
         return {'id': source, 'duplicate': False}
     except Exception as exc:
@@ -208,12 +212,13 @@ def source_file(source: str, sid=Depends(session)):
     record = store.source(sid, source)
     if not record:
         raise HTTPException(404, 'Source not found.')
-    paths = list((store.root / 'uploads' / sid).glob(record['id'] + '.*'))
-    if not paths:
-        raise HTTPException(404, 'This source is a web page. Use its original URL.')
+    path = store.local_file(sid, record['id'])
+    if not path:
+        raise HTTPException(404, 'This source is a web page. Use its original URL.' if record['kind'] == 'web'
+                            else 'The original file is no longer stored. Its text is still searchable.')
     # Uploaded text and Office files are downloaded, never served as executable HTML.
-    mime = FILE_TYPES.get(paths[0].suffix.lower(), ('', 'application/octet-stream'))[1]
-    return FileResponse(paths[0], media_type=mime, filename=record['name'],
+    mime = FILE_TYPES.get(path.suffix.lower(), ('', 'application/octet-stream'))[1]
+    return FileResponse(path, media_type=mime, filename=record['name'],
                         content_disposition_type='inline' if record['kind'] in ('pdf', 'image') else 'attachment')
 
 
@@ -224,12 +229,12 @@ def source_highlight(source: str, chunk: str, sid=Depends(session)):
     row = store.chunk(sid, chunk) if record else None
     if not record or not row or row['source'] != record['id']:
         raise HTTPException(404, 'Passage not found.')
-    paths = list((store.root / 'uploads' / sid).glob(record['id'] + '.pdf'))
-    if record['kind'] != 'pdf' or not paths:
+    path = store.local_file(sid, record['id'], '.pdf') if record['kind'] == 'pdf' else None
+    if not path:
         raise HTTPException(404, 'Highlights are available for uploaded PDFs.')
     from .highlight import render_highlight
     try:
-        png, found = render_highlight(paths[0], row['page'], row['text'])
+        png, found = render_highlight(path, row['page'], row['text'])
     except (ValueError, RuntimeError):
         raise HTTPException(400, 'This page could not be rendered.')
     return Response(png, media_type='image/png', headers={'X-Highlight-Matches': str(found)})

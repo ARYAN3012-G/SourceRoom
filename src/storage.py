@@ -6,6 +6,12 @@ import sqlite3
 import time
 from pathlib import Path
 
+from . import database
+from .config import settings
+
+# Postgres URL (Neon) or '' for SQLite. Tests replace this module value.
+DATABASE_URL = settings.database_url
+
 
 def plain_text(text):
     """Markdown answer -> one readable line (for thread titles)."""
@@ -22,10 +28,17 @@ def _digest(token):
 
 
 class Store:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, url=None):
         root.mkdir(parents=True, exist_ok=True)
         self.root = root
         self.path = root / 'workspace.sqlite3'
+        self.url = DATABASE_URL if url is None else url
+        if self.url:
+            # Postgres has the complete schema from the start (no migrations needed).
+            database.init(self.url)
+            with self.connect() as db:
+                db.execute("UPDATE sources SET status='error', error='Processing interrupted. Delete and upload again.' WHERE status IN ('queued','processing')")
+            return
         with self.connect() as db:
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, created REAL);
@@ -84,12 +97,19 @@ class Store:
                     FOREIGN KEY(conversation) REFERENCES conversations(id) ON DELETE CASCADE);
                 CREATE INDEX IF NOT EXISTS source_chats_conversation ON source_chats(conversation);
                 CREATE TABLE IF NOT EXISTS logins (
-                    token TEXT PRIMARY KEY, user TEXT NOT NULL, expires REAL NOT NULL,
-                    FOREIGN KEY(user) REFERENCES users(id) ON DELETE CASCADE);
+                    token TEXT PRIMARY KEY, "user" TEXT NOT NULL, expires REAL NOT NULL,
+                    FOREIGN KEY("user") REFERENCES users(id) ON DELETE CASCADE);
             ''')
             db.execute("UPDATE sources SET status='error', error='Processing interrupted. Delete and upload again.' WHERE status IN ('queued','processing')")
 
+    @property
+    def persistent(self):
+        """True when data lives in Postgres and survives a host restart."""
+        return bool(self.url)
+
     def connect(self):
+        if self.url:
+            return database.connect(self.url)
         db = sqlite3.connect(self.path, timeout=30)
         db.row_factory = sqlite3.Row
         db.execute('PRAGMA foreign_keys=ON')
@@ -105,7 +125,7 @@ class Store:
         if not cookie:
             return None, None
         with self.connect() as db:
-            row = db.execute('''SELECT u.id, u.email, u.name, u.session FROM logins l JOIN users u ON u.id=l.user
+            row = db.execute('''SELECT u.id, u.email, u.name, u.session FROM logins l JOIN users u ON u.id=l."user"
                 WHERE l.token=? AND l.expires>?''', (_digest(cookie), time.time())).fetchone()
             if row:
                 return row['session'], {'id': row['id'], 'email': row['email'], 'name': row['name']}
@@ -139,7 +159,7 @@ class Store:
             row = db.execute('SELECT session FROM users WHERE id=?', (user_id,)).fetchone()
             if not row:
                 return False
-            db.execute('DELETE FROM logins WHERE user=?', (user_id,))
+            db.execute('DELETE FROM logins WHERE "user"=?', (user_id,))
             db.execute('DELETE FROM sessions WHERE id=?', (row['session'],))  # cascades to everything else
         path = self.root / 'uploads' / row['session']
         if path.is_dir():
@@ -343,7 +363,7 @@ class Store:
         if not self.conversation(sid, cid):
             raise ValueError('Chat no longer exists.')
         with self.connect() as db:
-            ids = [db.execute('INSERT INTO messages(session,role,content,meta,created,conversation) VALUES (?,?,?,?,?,?)', row).lastrowid
+            ids = [db.execute('INSERT INTO messages(session,role,content,meta,created,conversation) VALUES (?,?,?,?,?,?) RETURNING id', row).fetchone()[0]
                    for row in ((sid, 'user', question, '{}', time.time(), cid), (sid, 'assistant', answer, json.dumps(meta), time.time(), cid))]
             db.execute("UPDATE conversations SET updated=?, title=CASE WHEN title='New chat' THEN ? ELSE title END WHERE id=? AND session=?",
                        (time.time(), ' '.join(question.split())[:70], cid, sid))
@@ -366,6 +386,42 @@ class Store:
             db.execute('DELETE FROM sources WHERE id=? AND session=?', (source, sid))
             # Conversations remain readable after a source is removed. Original
             # file links stop resolving, while historical answers are preserved.
+
+    def save_file(self, source, suffix, data, budget_mb=None):
+        """Keep the original upload in Postgres (the local disk is only a cache on
+        hosts that wipe it). Skipped when over the storage budget."""
+        if not self.url:
+            return False
+        budget = (settings.file_store_mb if budget_mb is None else budget_mb) * 1024 * 1024
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            used = db.execute('SELECT COALESCE(SUM(LENGTH(data)), 0) FROM files').fetchone()[0]
+            if used + len(data) > budget:
+                return False
+            db.execute('INSERT OR IGNORE INTO files VALUES (?,?,?)', (source, suffix, data))
+        return True
+
+    def local_file(self, sid, source, suffix=None):
+        """Path of an upload on local disk, restored from Postgres if the disk was wiped."""
+        folder = self.root / 'uploads' / sid
+        found = sorted(folder.glob(source + (suffix or '.*'))) if folder.is_dir() else []
+        if found:
+            return found[0]
+        if not self.url:
+            return None
+        with self.connect() as db:
+            row = db.execute('''SELECT f.suffix, f.data FROM files f JOIN sources s ON s.id=f.source
+                WHERE f.source=? AND s.session=?''', (source, sid)).fetchone()
+        if not row or (suffix and row['suffix'] != suffix):
+            return None
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / (source + row['suffix'])
+        path.write_bytes(bytes(row['data']))
+        return path
+
+    def reset(self):
+        """Empty a Postgres test database."""
+        database.reset(self.url)
 
     def model_call(self, maximum):
         day = time.strftime('%Y-%m-%d', time.gmtime())

@@ -1,6 +1,21 @@
-import pytest
+import os
 
-from src import mcp_docs
+# Tests never touch the database in a developer's .env (it may be the live Neon
+# database). They use SQLite, or the Postgres named by TEST_DATABASE_URL, which
+# is emptied before every test. This must run before any src module is imported.
+os.environ['DATABASE_URL'] = os.environ.get('TEST_DATABASE_URL', '')
+
+import pytest  # noqa: E402
+
+from src import database, mcp_docs  # noqa: E402
+
+TEST_DATABASE_URL = os.environ['DATABASE_URL']
+
+
+@pytest.fixture(autouse=True)
+def empty_test_database():
+    if TEST_DATABASE_URL:
+        database.reset(TEST_DATABASE_URL)
 
 
 @pytest.fixture(autouse=True)
