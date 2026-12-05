@@ -104,7 +104,9 @@ def test_backup_downloads_everything_except_sign_in_tokens_and_restores(store, a
     folder = tmp_path / 'restored'
     folder.mkdir()
     (folder / 'workspace.sqlite3').write_bytes(response.content)
+    assert not list(folder.glob('*-wal'))  # the download alone must be complete
     db = sqlite3.connect(folder / 'workspace.sqlite3')
+    assert db.execute('PRAGMA journal_mode').fetchone()[0] == 'delete'
     assert db.execute('SELECT COUNT(*) FROM logins').fetchone()[0] == 0  # tokens never leave the server
     assert db.execute("SELECT value FROM backup_info WHERE key='format'").fetchone()[0] == 'sourceroom-backup-1'
     db.close()

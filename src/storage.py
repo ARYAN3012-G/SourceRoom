@@ -441,7 +441,7 @@ class Store:
     # out (everyone simply signs in again).
 
     def export_backup(self, folder: Path, include_files=True):
-        """Write folder/workspace.sqlite3 and return its path and row counts."""
+        """Write folder/sourceroom-backup.sqlite3 and return its path and row counts."""
         target = Store(folder, url='')
         counts = {}
         with self.connect() as source, target.connect() as out:
@@ -473,7 +473,19 @@ class Store:
             info = {'format': 'sourceroom-backup-1', 'created': str(time.time()),
                     'storage': 'postgres' if self.url else 'sqlite', 'counts': json.dumps(counts)}
             out.executemany('INSERT OR REPLACE INTO backup_info VALUES (?,?)', list(info.items()))
-        return target.path, counts
+        out.close()
+        # Copy into a fresh single file with SQLite's backup API: it includes
+        # anything still in the WAL side file, and the result is opened by this
+        # one connection only, so it can leave WAL mode (no -wal/-shm needed).
+        final_path = folder / 'sourceroom-backup.sqlite3'
+        source_db, final = sqlite3.connect(target.path), sqlite3.connect(final_path)
+        try:
+            source_db.backup(final)
+            final.execute('PRAGMA journal_mode=DELETE')
+        finally:
+            source_db.close()
+            final.close()
+        return final_path, counts
 
     # --- Admin dashboard: account details and usage counts only, never chat contents.
 
