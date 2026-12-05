@@ -1273,6 +1273,35 @@ document.addEventListener('click', e => {
   if (!e.target.closest('#account')) $('account').open = false;
 });
 
+// Install as an app (PWA). Android/desktop Chrome and Edge offer a real install
+// prompt; iPhone and iPad Safari have none, so explain the two taps instead.
+let installPrompt = null;
+const installed = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const appleMobile = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+$('account-install').hidden = installed() || !appleMobile;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  installPrompt = e;
+  $('account-install').hidden = installed();
+});
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  $('account-install').hidden = true;
+  notice('SourceRoom is installed. Open it from your home screen.');
+});
+$('account-install').addEventListener('click', async () => {
+  $('account').open = false;
+  if (installPrompt) {
+    installPrompt.prompt();
+    await installPrompt.userChoice.catch(() => null);
+    installPrompt = null;
+    return;
+  }
+  notice(appleMobile
+    ? 'In Safari, tap the Share button, then "Add to Home Screen".'
+    : 'Use your browser menu and choose "Install app" or "Add to Home screen".');
+});
+
 function setConnection(text, state) {
   $('connection').textContent = text;
   $('connection').dataset.state = state;
