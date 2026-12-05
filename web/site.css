@@ -725,6 +725,9 @@ section { padding: 90px 0; }
   padding: 3px 8px; border-radius: 999px; background: #d4c2ff1f; color: var(--accent); margin-left: 4px;
 }
 .admin-who { color: var(--muted); font-size: 13px; }
+.admin-head-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.admin-banner { margin: 0; padding: 12px 16px; border-radius: 12px; border: 1px solid rgba(185,164,240,.35); background: rgba(185,164,240,.08); color: #e6defc; font-size: 14px; line-height: 1.5; }
+.admin-banner.warn { border-color: rgba(255,190,110,.45); background: rgba(255,190,110,.08); color: #ffe2bd; }
 .admin-main { padding: 34px 0 70px; display: grid; gap: 22px; }
 .admin-main section:not(.panel) { padding: 0; }
 .admin-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }

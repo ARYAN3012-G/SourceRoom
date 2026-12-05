@@ -57,7 +57,7 @@ def sweep(answerable, unanswerable):
 def run(headers=True):
     data = json.loads(Path('evaluation/dataset_v2.json').read_text(encoding='utf-8'))
     with tempfile.TemporaryDirectory() as tmp:
-        store = Store(Path(tmp))
+        store = Store(Path(tmp), url='')  # never the live DATABASE_URL
         sid = store.create_session()
         load(store, sid, data['documents'], headers)
         reranking_model().predict([('warm', 'warm up')])

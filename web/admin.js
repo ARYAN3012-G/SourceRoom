@@ -96,6 +96,29 @@
     }
   }
 
+  const resetsIn = seconds => {
+    if (!seconds) return 'at midnight US Pacific time';
+    const h = Math.floor(seconds / 3600), m = Math.floor(seconds % 3600 / 60);
+    return `in ${h ? `${h} h ` : ''}${m} min`;
+  };
+
+  function showAiStatus(o) {
+    const ai = o.ai_status || {};
+    let text = '';
+    if (o.daily_limit && o.ai_calls_today >= o.daily_limit) {
+      text = `⚠ SourceRoom's own daily limit of ${number(o.daily_limit)} AI calls is reached, so users see a "limit reached" message. It resets at 00:00 UTC. Raise DAILY_MODEL_CALLS to allow more.`;
+    } else if (ai.state === 'exhausted') {
+      text = `⚠ Gemini's free daily quota is used up${ai.fallback_model ? ' for both the main and the backup model' : ''}. Users see a "limit reached" message until it resets ${resetsIn(ai.resets_in_seconds)}.`;
+    } else if (ai.state === 'fallback') {
+      text = `Gemini's free daily quota for ${ai.model} is used up, so answers now come from the backup model ${ai.fallback_model}. Back to normal ${resetsIn(ai.resets_in_seconds)}.`;
+    } else if (ai.state === 'busy') {
+      text = "Gemini's per-minute limit was hit in the last 2 minutes. Requests are retried automatically; users may see a short wait.";
+    }
+    $('ai-banner').textContent = text;
+    $('ai-banner').hidden = !text;
+    $('ai-banner').classList.toggle('warn', text.startsWith('⚠'));
+  }
+
   function showOverview(o) {
     $('t-accounts').textContent = number(o.accounts);
     $('t-accounts-note').textContent = `+${number(o.new_accounts_7d)} this week · limit ${number(o.max_users)}`;
@@ -110,11 +133,15 @@
     meter('m-ai', o.ai_calls_today, o.daily_limit, 'count');
     meter('m-db', o.database_bytes, o.database_limit_bytes, 'bytes');
     meter('m-files', o.stored_file_bytes, o.file_budget_bytes, 'bytes');
+    showAiStatus(o);
+    const ai = o.ai_status || {};
     const facts = $('facts');
     facts.replaceChildren();
     for (const [term, value] of [
       ['Storage', o.storage === 'postgres' ? 'Neon Postgres (permanent)' : 'Local SQLite file'],
       ['AI model', `${o.model} (${o.provider})`],
+      ['Backup AI model', ai.fallback_model ? `${ai.fallback_model} · used ${number(ai.fallback_calls_today)}× today` : 'None set'],
+      ['AI status', {ok: 'Normal', busy: 'Busy (per-minute limit)', fallback: 'Using backup model', exhausted: 'Out of free quota'}[ai.state] || 'Normal'],
       ['Guest workspaces', number(o.guests)],
       ['Suspended accounts', number(o.suspended)],
     ]) {
@@ -214,6 +241,10 @@
   }
 
   $('refresh').onclick = load;
+  $('backup').addEventListener('click', () => {
+    $('backup').textContent = 'Preparing backup…';
+    setTimeout(() => { $('backup').textContent = 'Download backup'; }, 6000);
+  });
   $('user-search').addEventListener('input', () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => loadUsers().catch(e => showError(e.message)), 250);

@@ -1,0 +1,19 @@
+{
+  "markdown": {
+    "hit_at_3": 0.968,
+    "mrr": 0.935,
+    "characters_indexed": 6516,
+    "misses": [
+      "What is the swath width of Sentinel-2?"
+    ]
+  },
+  "plain_text": {
+    "hit_at_3": 0.968,
+    "mrr": 0.935,
+    "characters_indexed": 6534,
+    "misses": [
+      "What is the swath width of Sentinel-2?"
+    ]
+  },
+  "questions": 31
+}

@@ -4,10 +4,16 @@ Admins see account details (name, email, dates) and usage counts. They never
 see chat messages or file contents. Every admin route checks the signed-in
 Google account on the server; non-admins get 404 so the page isn't advertised.
 """
+import shutil
+import tempfile
+import time
+from pathlib import Path
+
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 
-from . import auth
+from . import auth, llm
 from .config import settings
 
 router = APIRouter()
@@ -53,6 +59,7 @@ def overview(request: Request):
         'provider': settings.provider,
         'model': settings.gemini_model if settings.provider == 'gemini' else settings.ollama_model,
         'max_users': settings.max_users,
+        'ai_status': llm.quota_status(),
     })
     return stats
 
@@ -98,3 +105,19 @@ def delete_user(user_id: str, request: Request):
     auth.store().delete_account(record['id'])
     main.invalidate(record['session'])
     return {'ok': True}
+
+
+@router.get('/api/admin/backup')
+def backup(request: Request):
+    """Download every account, chat, file and passage as one SQLite file."""
+    admin_user(request)
+    folder = Path(tempfile.mkdtemp(prefix='sourceroom-backup-'))
+    try:
+        path, _ = auth.store().export_backup(folder)
+    except Exception:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise HTTPException(500, 'The backup could not be created. Try again.')
+    name = time.strftime('sourceroom-backup-%Y%m%d-%H%M.sqlite3', time.gmtime())
+    return FileResponse(path, filename=name, media_type='application/vnd.sqlite3',
+                        headers={'Cache-Control': 'no-store'},
+                        background=BackgroundTask(shutil.rmtree, folder, ignore_errors=True))

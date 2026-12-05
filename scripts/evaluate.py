@@ -22,7 +22,8 @@ def run(judge=False, rerank=True):
     data = json.loads(Path('evaluation/dataset.json').read_text(encoding='utf-8'))
     results = []
     with tempfile.TemporaryDirectory() as tmp:
-        store = Store(Path(tmp)); sid = store.create_session()
+        store = Store(Path(tmp), url='')  # never the live DATABASE_URL
+        sid = store.create_session()
         for name, text in data['documents'].items():
             source, _ = store.add_source(sid, name, 'text', name)
             store.save_chunks(sid, source, [{'page':1, 'text':text}], embed([text]), settings.embedding_model, 100)

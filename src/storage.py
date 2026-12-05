@@ -9,6 +9,19 @@ from pathlib import Path
 from . import database
 from .config import settings
 
+# Parents before children, so foreign keys hold when the backup is restored.
+BACKUP_TABLES = [
+    ('sessions', ['id', 'created', 'permanent']),
+    ('users', ['id', 'email', 'name', 'session', 'created', 'last_login', 'terms_accepted']),
+    ('sources', ['id', 'session', 'name', 'kind', 'digest', 'url', 'status', 'error', 'created']),
+    ('chunks', ['id', 'source', 'page', 'text', 'vector', 'model']),
+    ('conversations', ['id', 'session', 'title', 'created', 'updated', 'parent', 'anchor', 'quote']),
+    ('messages', ['id', 'session', 'role', 'content', 'meta', 'created', 'conversation']),
+    ('source_chats', ['source', 'conversation']),
+    ('quota', ['day', 'used']),
+    ('blocked', ['id', 'created']),
+]
+
 # Postgres URL (Neon) or '' for SQLite. Tests replace this module value.
 DATABASE_URL = settings.database_url
 
@@ -422,6 +435,46 @@ class Store:
         path.write_bytes(bytes(row['data']))
         return path
 
+    # --- Backup: the whole workspace as one SQLite file -----------------------
+    # Restore with scripts/migrate_to_postgres.py --sqlite <file>, or use the file
+    # as data/workspace/workspace.sqlite3 for local storage. Sign-in tokens are left
+    # out (everyone simply signs in again).
+
+    def export_backup(self, folder: Path, include_files=True):
+        """Write folder/workspace.sqlite3 and return its path and row counts."""
+        target = Store(folder, url='')
+        counts = {}
+        with self.connect() as source, target.connect() as out:
+            out.execute('CREATE TABLE IF NOT EXISTS files (source TEXT PRIMARY KEY, suffix TEXT NOT NULL, data BLOB NOT NULL)')
+            out.execute('CREATE TABLE IF NOT EXISTS backup_info (key TEXT PRIMARY KEY, value TEXT)')
+            for table, columns in BACKUP_TABLES:
+                have = {r[1] for r in out.execute(f'PRAGMA table_info({table})')}
+                cols = [c for c in columns if c in have]
+                quoted = ', '.join(f'"{c}"' for c in cols)
+                marks = ', '.join('?' for _ in cols)
+                rows = source.execute(f'SELECT {quoted} FROM {table}').fetchall()
+                out.executemany(f'INSERT OR IGNORE INTO {table} ({quoted}) VALUES ({marks})',
+                                [[bytes(v) if isinstance(v, memoryview) else v for v in row] for row in rows])
+                counts[table] = len(rows)
+            files = 0
+            if include_files and self.url:
+                for (source_id,) in source.execute('SELECT source FROM files').fetchall():
+                    row = source.execute('SELECT suffix, data FROM files WHERE source=?', (source_id,)).fetchone()
+                    out.execute('INSERT OR IGNORE INTO files VALUES (?,?,?)', (source_id, row[0], bytes(row[1])))
+                    files += 1
+            elif include_files:
+                uploads = self.root / 'uploads'
+                known = {r[0] for r in source.execute('SELECT id FROM sources')}
+                for file in sorted(uploads.glob('*/*')) if uploads.is_dir() else []:
+                    if file.stem in known:
+                        out.execute('INSERT OR IGNORE INTO files VALUES (?,?,?)', (file.stem, file.suffix.lower(), file.read_bytes()))
+                        files += 1
+            counts['files'] = files
+            info = {'format': 'sourceroom-backup-1', 'created': str(time.time()),
+                    'storage': 'postgres' if self.url else 'sqlite', 'counts': json.dumps(counts)}
+            out.executemany('INSERT OR REPLACE INTO backup_info VALUES (?,?)', list(info.items()))
+        return target.path, counts
+
     # --- Admin dashboard: account details and usage counts only, never chat contents.
 
     def admin_overview(self, days=14):
@@ -515,7 +568,10 @@ class Store:
             db.execute('INSERT OR IGNORE INTO quota VALUES (?,0)', (day,))
             used = db.execute('SELECT used FROM quota WHERE day=?', (day,)).fetchone()[0]
             if used >= maximum:
-                raise ValueError('The demo has reached its daily AI request limit. Try again tomorrow.')
+                left = 86400 - int(time.time()) % 86400
+                hours, minutes = divmod(max(60, left) // 60, 60)
+                raise ValueError(f"SourceRoom's daily AI limit ({maximum} requests) is used up. "
+                                 f'It resets at 00:00 UTC, in about {hours} h {minutes} min.')
             db.execute('UPDATE quota SET used=used+1 WHERE day=?', (day,))
 
     def cleanup(self, days):

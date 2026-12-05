@@ -86,3 +86,28 @@ def test_admin_can_sign_out_and_delete_others_but_not_themselves(store, admins):
     assert boss.delete('/api/admin/users/google:2').json() == {'ok': True}
     assert [r['email'] for r in boss.get('/api/admin/users').json()] == [ADMIN]
     assert boss.delete('/api/admin/users/google:404').status_code == 404
+
+
+def test_backup_downloads_everything_except_sign_in_tokens_and_restores(store, admins, tmp_path):  # noqa: F811
+    import sqlite3
+
+    from src.storage import Store
+    boss = signed_in(admins, '1', ADMIN)
+    user = signed_in(admins, '2', 'ada@example.com', 'Ada')
+    assert user.get('/api/admin/backup').status_code == 404
+    sid, _ = store.resolve(user.cookies['rag_session'])
+    cid = user.post('/api/conversations').json()['id']
+    store.exchange(sid, 'question kept in the backup', 'answer', {}, cid)
+    response = boss.get('/api/admin/backup')
+    assert response.status_code == 200 and response.headers['cache-control'] == 'no-store'
+    assert 'sourceroom-backup-' in response.headers['content-disposition']
+    folder = tmp_path / 'restored'
+    folder.mkdir()
+    (folder / 'workspace.sqlite3').write_bytes(response.content)
+    db = sqlite3.connect(folder / 'workspace.sqlite3')
+    assert db.execute('SELECT COUNT(*) FROM logins').fetchone()[0] == 0  # tokens never leave the server
+    assert db.execute("SELECT value FROM backup_info WHERE key='format'").fetchone()[0] == 'sourceroom-backup-1'
+    db.close()
+    restored = Store(folder, url='')  # the file works as a local workspace as-is
+    assert {u['email'] for u in restored.admin_users('')} == {ADMIN, 'ada@example.com'}
+    assert [m['content'] for m in restored.history(sid, conversation_id=cid)][0] == 'question kept in the backup'

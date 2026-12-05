@@ -23,7 +23,7 @@ DEFAULT_SPACE = 'Aryan30122005/sourceroom'
 # Hidden secrets: copied from .env when present. LangSmith is left out on purpose
 # so a deployed site never sends users' prompts to a tracing service.
 SECRETS = ('GEMINI_API_KEY', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'DATABASE_URL', 'ADMIN_EMAILS')
-COPIED_VARIABLES = ('GEMINI_MODEL', 'LLM_PROVIDER', 'DAILY_MODEL_CALLS', 'MAX_USERS', 'FILE_STORE_MB')
+COPIED_VARIABLES = ('GEMINI_MODEL', 'GEMINI_FALLBACK_MODEL', 'LLM_PROVIDER', 'DAILY_MODEL_CALLS', 'MAX_USERS', 'FILE_STORE_MB')
 IGNORE = shutil.ignore_patterns('__pycache__', '*.pyc')
 
 

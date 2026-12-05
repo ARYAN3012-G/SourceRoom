@@ -36,6 +36,8 @@ class Settings:
     reranker_model: str = os.getenv('RERANKER_MODEL', DEFAULT_RERANKER)
     device: str = os.getenv('MODEL_DEVICE', 'cpu')
     gemini_model: str = os.getenv('GEMINI_MODEL', 'gemini-3.5-flash-lite')
+    # Used when the main model's free daily quota is used up (separate quota). Empty = none.
+    gemini_fallback_model: str = os.getenv('GEMINI_FALLBACK_MODEL', 'gemini-3.5-flash-lite').strip()
     provider: str = os.getenv('LLM_PROVIDER', 'gemini')
     ollama_url: str = os.getenv('OLLAMA_URL', 'http://127.0.0.1:11434')
     ollama_model: str = os.getenv('OLLAMA_MODEL', 'qwen3.5:4b')

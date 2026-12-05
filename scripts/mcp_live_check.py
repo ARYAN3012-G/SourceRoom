@@ -46,7 +46,7 @@ def research_latency(cfg, rounds):
     pipeline.llm.complete = lambda prompt, **k: json.dumps({'queries': [json.loads(prompt)['question'].split(' (')[0]]})
     pipeline.llm.stream = lambda *a, **k: iter(['stub answer [S1]'])
     with tempfile.TemporaryDirectory() as folder:
-        store = Store(Path(folder))
+        store = Store(Path(folder), url='')  # never the live DATABASE_URL
         sid = store.create_session()
         source, _ = store.add_source(sid, 'notes.txt', 'text', 'live-check')
         texts = ['Run the app with uvicorn src.main:app on port 8000.', 'Citations use stable evidence IDs like S1.']

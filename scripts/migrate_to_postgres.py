@@ -1,5 +1,7 @@
 """Copy the local SQLite workspace (accounts, chats, threads, files) into Postgres.
 
+Also restores a backup downloaded from the admin dashboard: pass it with --sqlite.
+
 Usage (PowerShell, from the project folder; DATABASE_URL set in .env):
     .venv\\Scripts\\python.exe -m scripts.migrate_to_postgres
     .venv\\Scripts\\python.exe -m scripts.migrate_to_postgres --sqlite data\\workspace\\workspace.sqlite3
@@ -28,6 +30,7 @@ ORDER = [
     ('source_chats', ['source', 'conversation']),
     ('quota', ['day', 'used']),
     ('blocked', ['id', 'created']),
+    ('files', ['source', 'suffix', 'data']),  # present in admin backups
 ]
 
 

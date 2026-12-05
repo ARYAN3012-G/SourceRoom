@@ -7,7 +7,7 @@
     "hit_at_3": 0.935,
     "mrr": 0.871,
     "followup_hit_at_3": 1,
-    "median_ms": 52.7,
+    "median_ms": 23.2,
     "misses": [
       {
         "question": "How long does the X100 take to boot?",
@@ -487,7 +487,7 @@
     "hit_at_3": 0.968,
     "mrr": 0.952,
     "followup_hit_at_3": 1,
-    "median_ms": 1026.7,
+    "median_ms": 531.7,
     "misses": [
       {
         "question": "What is the swath width of Sentinel-2?",

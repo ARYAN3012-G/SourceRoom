@@ -7,8 +7,8 @@
 <meta name="robots" content="noindex">
 <title>Admin · SourceRoom</title>
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/static/site.css?v=3">
-<script defer src="/static/admin.js?v=1"></script>
+<link rel="stylesheet" href="/static/site.css?v=4">
+<script defer src="/static/admin.js?v=2"></script>
 </head>
 <body class="admin">
 <header class="nav scrolled">
@@ -28,9 +28,10 @@
       <h1>Dashboard</h1>
       <p class="admin-sub">Accounts and usage. Chat messages and file contents are private and never shown here.</p>
     </div>
-    <span class="admin-updated" id="updated" aria-live="polite"></span>
+    <div class="admin-head-actions"><span class="admin-updated" id="updated" aria-live="polite"></span><a class="btn btn-ghost btn-small" id="backup" href="/api/admin/backup" download title="Every account, chat and file in one SQLite file">Download backup</a></div>
   </div>
   <p class="auth-error" id="admin-error" role="alert" hidden></p>
+  <p class="admin-banner" id="ai-banner" role="status" hidden></p>
 
   <section class="tiles" aria-label="Key numbers">
     <div class="tile"><span class="tile-label">Accounts</span><strong id="t-accounts">–</strong><span class="tile-note" id="t-accounts-note"></span></div>

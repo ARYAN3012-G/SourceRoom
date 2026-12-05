@@ -117,3 +117,19 @@ Notes:
 - Original uploads are stored in Postgres up to `FILE_STORE_MB` (default 300) so the 512 MB free limit isn't exceeded. Above that, new files stay searchable, but their original can't be reopened after a restart.
 - The local `data/workspace/uploads` folder becomes a cache; files are restored from the database when missing.
 - Guest workspaces still expire after 7 days; signed-in accounts are kept until deleted.
+
+## Backups
+
+The admin dashboard's **Download backup** button saves every account, chat, thread, file and search passage as one SQLite file (sign-in tokens are left out; people simply sign in again). It contains everyone's chats: keep it somewhere private.
+
+To restore into an empty Neon database, put its connection string in `DATABASE_URL` and run:
+
+```powershell
+.venv\Scripts\python.exe -m scripts.migrate_to_postgres --sqlite C:\path	o\sourceroom-backup-YYYYMMDD-HHMM.sqlite3
+```
+
+Without Postgres, the file can also be used directly as `data\workspace\workspace.sqlite3`.
+
+## AI limits
+
+Gemini's free tier has per-minute and per-day limits. Per-minute limits are retried automatically. When `GEMINI_MODEL`'s daily quota is used up, answers switch to `GEMINI_FALLBACK_MODEL` (separate quota) until the quota resets at midnight US Pacific time, and the admin dashboard shows a banner. If both are used up, users see when it resets. `DAILY_MODEL_CALLS` (default 200) is SourceRoom's own cap, which resets at 00:00 UTC.
