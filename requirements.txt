@@ -18,7 +18,7 @@ psycopg-pool==3.3.3
 # (Docker and CI). Python 3.10 installs stay on 12.x until upgraded.
 Pillow>=13,<14; python_version >= "3.11"
 Pillow>=11,<13; python_version < "3.11"
-regex>=2024.11
+regex>=2026.9.29
 certifi>=2025.1
 setuptools>=77.0.3
 # Transitive (Hugging Face / PyTorch); pinned above versions with known CVEs.
