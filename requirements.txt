@@ -19,7 +19,7 @@ psycopg-pool==3.3.3
 Pillow>=13,<14; python_version >= "3.11"
 Pillow>=11,<13; python_version < "3.11"
 regex>=2024.11
-certifi>=2025.1
+certifi>=2026.11.20
 setuptools>=77.0.3
 # Transitive (Hugging Face / PyTorch); pinned above versions with known CVEs.
 filelock>=4.2.1; python_version >= "3.11"
