@@ -3,7 +3,7 @@
     "id": "repo",
     "name": "SourceRoom repository",
     "description": "This project's own README and documentation on GitHub",
-    "url": "https://gitmcp.io/ARYAN3012-G/multi-pdf-rag-chat",
+    "url": "https://gitmcp.io/ARYAN3012-G/SourceRoom",
     "search": {"tool": "search_multi_pdf_rag_docs", "arguments": {"query": "{query}"}},
     "fetch": {"tool": "fetch_multi_pdf_rag_docs", "arguments": {}},
     "default": true

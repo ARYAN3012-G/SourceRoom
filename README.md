@@ -77,7 +77,7 @@ Add the following to `.env`. `.env.example` has the same settings with comments.
 
 ```ini
 MCP_ENABLED=true
-MCP_SERVER_URL=https://gitmcp.io/ARYAN3012-G/multi-pdf-rag-chat
+MCP_SERVER_URL=https://gitmcp.io/ARYAN3012-G/SourceRoom
 MCP_SEARCH_TOOL=search_multi_pdf_rag_docs
 MCP_FETCH_TOOL=fetch_multi_pdf_rag_docs
 MCP_DISPLAY_NAME=SourceRoom repository
