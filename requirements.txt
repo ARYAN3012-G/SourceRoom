@@ -1,9 +1,9 @@
-fastapi==0.135.1
-uvicorn==0.53.0
+fastapi==0.162.5
+uvicorn==0.54.0
 python-multipart==0.0.32
-httpx==0.28.1
+httpx==0.29.0
 numpy==2.2.6
-sentence-transformers==6.1.0
+sentence-transformers==6.3.0
 PyMuPDF==1.28.2
 # PDF pages -> Markdown (keep in step with PyMuPDF's version).
 pymupdf4llm==1.28.2
@@ -12,8 +12,8 @@ markitdown[docx,pptx,xlsx]==0.1.10
 google-genai==2.24.0
 python-dotenv>=1.0,<2
 # Optional Postgres (Neon) storage for permanent accounts and chats.
-psycopg[binary]==3.3.9
-psycopg-pool==3.3.3
+psycopg[binary]==3.3.10
+psycopg-pool==3.3.4
 # Pillow 13 fixes CVE-2026-128066/128067 and GHSA-78g4-xqwv-q3g8 but needs Python 3.11+
 # (Docker and CI). Python 3.10 installs stay on 12.x until upgraded.
 Pillow>=13,<14; python_version >= "3.11"
